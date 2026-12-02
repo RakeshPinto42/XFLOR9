@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import type { DesktopData } from "@/features/desktop/AppContent";
 import type { HomeData } from "./HomeView";
+import type { SearchItem } from "./search";
 
 /**
  * The hub runs in the browser only (where to start depends on the address, and the players
@@ -17,6 +18,6 @@ const Hub = dynamic(() => import("./Hub").then((m) => m.Hub), {
   ),
 });
 
-export function HubLoader({ data, home }: { data: DesktopData; home: HomeData }) {
-  return <Hub data={data} home={home} />;
+export function HubLoader({ data, home, searchItems }: { data: DesktopData; home: HomeData; searchItems: SearchItem[] }) {
+  return <Hub data={data} home={home} searchItems={searchItems} />;
 }

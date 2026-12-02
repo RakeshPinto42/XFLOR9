@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppContent, type DesktopData } from "@/features/desktop/AppContent";
 import { AppErrorBoundary } from "@/features/desktop/AppErrorBoundary";
 import { APP_BY_ID, isAppId, type AppId } from "@/features/desktop/apps";
@@ -10,6 +10,8 @@ import { getMixer } from "@/lib/sound/browser";
 import { HomeView, type HomeData } from "./HomeView";
 import { HubIcon, type HubIconName } from "./icons";
 import { NowPlayingPanel } from "./NowPlayingPanel";
+import type { SearchItem } from "./search";
+import { SearchDialog } from "./SearchDialog";
 import "./kit.css";
 import "./hub.css";
 
@@ -49,7 +51,7 @@ function fromAddress() {
   else goHome();
 }
 
-export function Hub({ data, home }: { data: DesktopData; home: HomeData }) {
+export function Hub({ data, home, searchItems }: { data: DesktopData; home: HomeData; searchItems: SearchItem[] }) {
   const desktop = useDesktop();
   const view: AppId | "home" = (focusedId(desktop) as AppId | null) ?? "home";
   const userMoved = useRef(false);
@@ -94,6 +96,20 @@ export function Hub({ data, home }: { data: DesktopData; home: HomeData }) {
 
   const current = navOf(view);
 
+  // Search: the header button, or "/" anywhere outside a text field.
+  const [finding, setFinding] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement;
+      if (t.closest("input, textarea, select, [contenteditable=true]")) return;
+      e.preventDefault();
+      setFinding(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <div className="hub" data-mode={view === "home" ? "home" : "section"}>
       <a href="#main" className="skip-link">
@@ -127,6 +143,9 @@ export function Hub({ data, home }: { data: DesktopData; home: HomeData }) {
           </ul>
         </nav>
         <div className="hub-tools">
+          <button type="button" className="hub-tool" aria-label="Search XPLOR9" aria-keyshortcuts="/" title="Search XPLOR9 (press /)" onClick={() => setFinding(true)}>
+            <HubIcon name="search" size={22} />
+          </button>
           <NavLink className="hub-tool" aria-label="Notes" title="Notes" to="notepad" current={current} go={go}>
             <HubIcon name="notes" size={22} />
           </NavLink>
@@ -179,6 +198,7 @@ export function Hub({ data, home }: { data: DesktopData; home: HomeData }) {
       </main>
 
       {view !== "home" && <NowPlayingPanel variant="bar" onOpen={open} here={view} />}
+      <SearchDialog open={finding} onClose={() => setFinding(false)} items={searchItems} onOpen={open} />
     </div>
   );
 }

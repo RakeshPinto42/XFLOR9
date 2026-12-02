@@ -3,13 +3,13 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/Icon";
 import { getPlaybackEngine, usePlayback } from "@/lib/playback/browser";
-import { STORAGE_KEYS } from "@/lib/storage/local";
-import { createLocalStore, useLocalStore } from "@/lib/storage/store";
+import { useRequest } from "@/lib/request";
+import { useLocalStore } from "@/lib/storage/store";
 import type { Playability } from "./compatibility";
 import { refreshSnapshots } from "./library";
 import { playStation, stationPlayability, stationSource } from "./playback";
-import { EMPTY_PRESETS, clearPreset, parsePresets, presetSlot, sortStations, storePreset, type SortKey } from "./presets";
-import { clearRecents, favourites, radioPrefs, recents, toggleFavouriteStation, type RadioPrefs, type RadioView } from "./radioStores";
+import { clearPreset, presetSlot, sortStations, storePreset, type SortKey } from "./presets";
+import { clearRecents, favourites, presetsStore, radioPrefs, radioRequest, recents, toggleFavouriteStation, type RadioPrefs, type RadioView } from "./radioStores";
 import { Tuner } from "./tuner/Tuner";
 import type { Facet, Station } from "./types";
 import { getJson, useStationSearch } from "./useStationSearch";
@@ -51,7 +51,6 @@ const NOTE: Record<Exclude<Playability, "playable">, string> = {
   unavailable: "This station's stream isn't available right now",
 };
 
-const presetsStore = createLocalStore(STORAGE_KEYS.radioPresets, EMPTY_PRESETS, parsePresets);
 let favouritesRefreshed = false; // once per visit is enough
 
 export function RadioExperience() {
@@ -63,6 +62,13 @@ export function RadioExperience() {
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "rank", desc: false });
+  // A search handed over from the site-wide search: stations matching it in any language or genre
+  // (an old filter would hide them); India or worldwide stays as the visitor left it.
+  useRequest(radioRequest, (text) => {
+    radioPrefs.set((p) => ({ ...p, view: "stations", language: null, tag: null }));
+    setText(text);
+    setQ(text.trim());
+  });
   useEffect(() => {
     const t = setTimeout(() => setQ(text.trim()), 350);
     return () => clearTimeout(t);

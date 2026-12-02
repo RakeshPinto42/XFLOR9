@@ -43,14 +43,16 @@ type PlayState = "playing" | "paused" | "stopped" | "loading" | "problem";
 export function MusicExperience({ cassettes, uploaders }: { cassettes: Cassette[]; uploaders: Record<string, string> }) {
   useState(() => initMusic(cassettes)); // once, before the first render reads the player
   useEffect(() => music.mount(), []);
-  // A tape or song chosen elsewhere (the home page). After mount, so a video can start.
-  const [shownTape, setShownTape] = useState<{ id: string; n: number } | null>(null);
+  // A tape, saved playlist or song chosen elsewhere (home page, search). After mount, so a video can start.
+  const [shown, setShown] = useState<{ shelf: Shelf; n: number } | null>(null);
   useRequest(musicRequest, (ask) => {
     if (ask.kind === "song") return playSong(ask.id);
-    const tape = cassettes.find((c) => c.id === ask.id);
-    if (!tape) return;
-    setShownTape((s) => ({ id: tape.id, n: (s?.n ?? 0) + 1 }));
-    music.setPlaylist((p) => replaceAll(p, tape.tracks.map((t) => t.id), 0));
+    const ids =
+      ask.kind === "tape" ? cassettes.find((c) => c.id === ask.id)?.tracks.map((t) => t.id) : musicLibrary.get().playlists.find((p) => p.id === ask.id)?.items;
+    if (!ids?.length) return;
+    const shelf: Shelf = ask.kind === "tape" ? { kind: "tape", id: ask.id } : { kind: "saved", id: ask.id };
+    setShown((s) => ({ shelf, n: (s?.n ?? 0) + 1 }));
+    music.setPlaylist((p) => replaceAll(p, ids, 0));
     music.playAt(0);
   });
   const { playlist, video, skip } = useMusic();
@@ -137,7 +139,7 @@ export function MusicExperience({ cassettes, uploaders }: { cassettes: Cassette[
       </div>
       <div className="amp-side">
         {video && current && <VideoPane video={video} entry={current} uploaders={uploaders} />}
-        <Library ref={libraryRef} cassettes={cassettes} uploaders={uploaders} currentId={current?.track.id ?? null} show={shownTape} />
+        <Library ref={libraryRef} cassettes={cassettes} uploaders={uploaders} currentId={current?.track.id ?? null} show={shown} />
       </div>
     </div>
   );
@@ -675,14 +677,14 @@ const Library = function Library({
   cassettes: Cassette[];
   uploaders: Record<string, string>;
   currentId: string | null;
-  /** A tape asked for from elsewhere: the shelf switches to it (n changes with each request). */
-  show: { id: string; n: number } | null;
+  /** A shelf asked for from elsewhere: the library switches to it (n changes with each request). */
+  show: { shelf: Shelf; n: number } | null;
 }) {
-  const [shelf, setShelf] = useState<Shelf>({ kind: "tape", id: show?.id ?? cassettes[0].id });
+  const [shelf, setShelf] = useState<Shelf>(show?.shelf ?? { kind: "tape", id: cassettes[0].id });
   const [shownN, setShownN] = useState(show?.n ?? 0);
   if (show && show.n !== shownN) {
     setShownN(show.n);
-    setShelf({ kind: "tape", id: show.id });
+    setShelf(show.shelf);
   }
   const [editing, setEditing] = useState<"rename" | "delete" | null>(null);
   const favourites = useLocalStore(musicFavourites);

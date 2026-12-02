@@ -8,6 +8,8 @@ import { parseTvCatalogue } from "@/features/tv/catalogue";
 import type { DesktopData } from "@/features/desktop/AppContent";
 import type { HomeData, Pick } from "@/features/hub/HomeView";
 import { HubLoader } from "@/features/hub/HubLoader";
+import type { SearchItem } from "@/features/hub/search";
+import { APPS } from "@/features/desktop/apps";
 import type { FeaturedVideo } from "@/features/video/VideoApp";
 
 /**
@@ -70,6 +72,20 @@ const home: HomeData = {
   },
 };
 
+/** What the site-wide search can find in the catalogues (this browser's own things are added there). */
+const searchItems: SearchItem[] = [
+  ...APPS.filter((a) => a.id !== "saanp" && a.id !== "mines").map((a) => ({ kind: "section" as const, id: a.id, title: a.title, detail: a.blurb })),
+  ...cassettes.flatMap((c) =>
+    c.tracks.map((t) => ({ kind: "song" as const, id: t.id, title: t.title, detail: [t.artist, t.film, t.year].filter(Boolean).join(", "), also: c.name })),
+  ),
+  ...cassettes.map((c) => ({ kind: "tape" as const, id: c.id, title: c.name, detail: count(c.tracks.length, "song") })),
+  ...tv.channels.flatMap((c) => c.programmes.map((p) => ({ kind: "programme" as const, id: p.id, title: p.title, detail: [c.name, p.year].filter(Boolean).join(", ") }))),
+  ...tv.channels.map((c) => ({ kind: "channel" as const, id: c.id, title: c.name, detail: count(c.programmes.length, "programme") })),
+  ...BOOKS.map((b) => ({ kind: "book" as const, id: b.id, title: b.title, detail: b.authors.join(", ") })),
+  { kind: "game", id: "saanp", title: "Saanp", detail: "Snake game" },
+  { kind: "game", id: "mines", title: "Mines", detail: "Minefield puzzle" },
+];
+
 export default function Home() {
-  return <HubLoader data={data} home={home} />;
+  return <HubLoader data={data} home={home} searchItems={searchItems} />;
 }

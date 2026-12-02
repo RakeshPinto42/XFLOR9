@@ -1,8 +1,10 @@
 "use client";
 
 import { STORAGE_KEYS } from "@/lib/storage/local";
+import { createRequest } from "@/lib/request";
 import { createLocalStore } from "@/lib/storage/store";
 import { addRecent, parseFavourites, parseRecents, toggleFavourite, type RecentPlay } from "./library";
+import { EMPTY_PRESETS, parsePresets } from "./presets";
 import type { Station } from "./types";
 
 /** Radio's remembered data. All of it stays in this browser. */
@@ -34,6 +36,7 @@ function parsePrefs(raw: unknown): RadioPrefs {
 export const radioPrefs = createLocalStore(STORAGE_KEYS.radioPrefs, DEFAULT_PREFS, parsePrefs);
 export const favourites = createLocalStore<Station[]>(STORAGE_KEYS.radioFavourites, [], parseFavourites);
 export const recents = createLocalStore<RecentPlay[]>(STORAGE_KEYS.radioRecents, [], parseRecents);
+export const presetsStore = createLocalStore(STORAGE_KEYS.radioPresets, EMPTY_PRESETS, parsePresets);
 
 export function toggleFavouriteStation(station: Station) {
   favourites.set((list) => toggleFavourite(list, station));
@@ -46,3 +49,6 @@ export function recordRecentPlay(station: Station) {
 export function clearRecents() {
   recents.set([]);
 }
+
+/** From elsewhere on the site (search): look for stations by this text. Radio picks it up when open. */
+export const radioRequest = createRequest<string>();

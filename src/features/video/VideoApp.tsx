@@ -10,10 +10,11 @@ import type { PlayerEvent } from "@/features/media/playerMessages";
 import { getPlaybackEngine, usePlayback } from "@/lib/playback/browser";
 import { AddToMusic, addableVideo } from "@/features/music/AddToMusic";
 import { useMediaSession } from "@/lib/playback/mediaFocus";
-import { STORAGE_KEYS } from "@/lib/storage/local";
-import { createLocalStore, useLocalStore } from "@/lib/storage/store";
+import { useRequest } from "@/lib/request";
+import { useLocalStore } from "@/lib/storage/store";
 import { SEARCH_ERROR_MESSAGES, looksLikeLink, parseSearchQuery, type SearchErrorCode, type SearchPage, type SearchResult } from "./search";
-import { parseSavedVideos, parseYouTubeLink, rememberVideo, toggleSavedVideo, uploadsPlaylist, videoKey, type SavedVideo } from "./youtubeLink";
+import { favouriteVideos, videoHistory as history, videoRequest } from "./videoStores";
+import { parseYouTubeLink, rememberVideo, toggleSavedVideo, uploadsPlaylist, videoKey, type SavedVideo } from "./youtubeLink";
 
 /**
  * Video (D2): YouTube in its official embedded player (reduced-cookie domain; nothing loads from
@@ -53,8 +54,6 @@ interface Now {
   attempt: number;
 }
 
-const history = createLocalStore<SavedVideo[]>(STORAGE_KEYS.videoHistory, [], parseSavedVideos);
-const favouriteVideos = createLocalStore<SavedVideo[]>(STORAGE_KEYS.videoFavourites, [], parseSavedVideos);
 const isYt = (s: MediaSource): s is YtSource => s.provider === "youtube" || s.provider === "youtube-playlist";
 
 export function VideoApp({ channels, featured }: { channels: VideoChannel[]; featured: FeaturedVideo[] }) {
@@ -129,6 +128,15 @@ export function VideoApp({ channels, featured }: { channels: VideoChannel[]; fea
     }
     setSearch((cur) => (pageToken && cur.status === "ready" ? { ...cur, more: code } : { status: "error", q, code }));
   };
+
+  // A search or a saved video handed over from the site-wide search.
+  useRequest(videoRequest, (ask) => {
+    if (ask.kind === "play") return play(ask.video);
+    setLink(ask.q);
+    setLinkError(null);
+    setShelf("search");
+    void runSearch(ask.q, null);
+  });
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();

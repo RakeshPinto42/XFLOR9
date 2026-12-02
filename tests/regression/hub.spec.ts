@@ -223,3 +223,97 @@ test("pick up where you left off: nothing on a first visit, then the last song, 
   await expect(section(page, "music")).toBeVisible();
   await expect(page.getByTestId("now-playing")).toHaveAttribute("aria-label", "Now playing: Pehla Pehla Pyaar", { timeout: 30_000 });
 });
+
+// ---------------------------------------------------------------- find anything
+
+const finder = (page: Page) => page.getByRole("dialog", { name: "Search XPLOR9" });
+const findBox = (page: Page) => finder(page).getByRole("searchbox");
+
+const STATION = {
+  id: "00000002-0000-4000-8000-000000000002",
+  name: "Evergreen Melodies FM",
+  streamUrl: "https://stream1.radio.test/live",
+  homepage: null,
+  favicon: null,
+  country: "India",
+  countryCode: "IN",
+  languages: ["hindi"],
+  tags: ["retro"],
+  format: "mp3",
+  codecLabel: "MP3",
+  bitrate: 128,
+  votes: 1,
+  clicks: 1,
+  lastCheckedAt: "2026-11-20T00:00:00Z",
+  availability: { status: "available" },
+};
+
+test("search: / opens it, Enter plays the best match, a book opens at its place, Escape closes", async ({ page }) => {
+  await stubYouTube(page);
+  await home(page);
+  await page.keyboard.press("/");
+  await expect(finder(page)).toBeVisible();
+  await expect(findBox(page)).toBeFocused();
+  await expect(finder(page).getByRole("status")).toHaveText("Type at least two letters.");
+
+  await findBox(page).fill("pehla");
+  const songs = finder(page).getByRole("region", { name: "Songs" });
+  await expect(songs.getByRole("button")).toHaveCount(2);
+  await expect(songs.getByRole("button").first()).toContainText("Pehla Nasha");
+  await page.keyboard.press("Enter");
+  await expect(finder(page)).toBeHidden();
+  await expect(page.getByTestId("now-playing")).toHaveAttribute("aria-label", "Now playing: Pehla Nasha", { timeout: 30_000 });
+
+  await page.getByRole("button", { name: "Search XPLOR9" }).click();
+  await findBox(page).fill("stevenson");
+  await finder(page).getByRole("region", { name: "Books" }).getByRole("button", { name: /Treasure Island/ }).click();
+  await expect(page.locator('iframe[title="Reading Room"]')).toHaveAttribute("src", "/reading/treasure-island/read");
+
+  await page.getByRole("button", { name: "Search XPLOR9" }).click();
+  await findBox(page).fill("zzzz");
+  await expect(finder(page).getByRole("status")).toHaveText("Nothing here matches “zzzz”.");
+  await page.keyboard.press("Escape");
+  await expect(finder(page)).toBeHidden();
+});
+
+test("search hands off to Radio (any language) and to YouTube in Video", async ({ page }) => {
+  const radioQueries: string[] = [];
+  await page.route("**/api/radio/stations?*", (r) => {
+    radioQueries.push(r.request().url());
+    return r.fulfill({ json: { stations: [STATION], offset: 0, limit: 30, hasMore: false } });
+  });
+  await page.route("**/api/radio/facets/**", (r) => r.fulfill({ json: { facets: [] } }));
+  await page.route("**/api/video/search?*", (r) =>
+    r.fulfill({ json: { results: [{ videoId: "dQw4w9WgXcQ", title: "Evergreen songs, a stand-in result", channelTitle: "Test channel", publishedAt: null, thumbnail: null }], nextPageToken: null } }),
+  );
+  await page.addInitScript(() => localStorage.setItem("xplor9.radio.prefs", JSON.stringify({ view: "stations", scope: "IN", language: "kannada", tag: null })));
+  await home(page);
+
+  await page.keyboard.press("/");
+  await findBox(page).fill("evergreen");
+  await finder(page).getByRole("button", { name: /Search radio stations for “evergreen”/ }).click();
+  await expect(section(page, "radio").getByRole("region", { name: "Stations" }).getByRole("button", { name: "Play Evergreen Melodies FM" })).toBeVisible({ timeout: 30_000 });
+  await expect(section(page, "radio").getByPlaceholder(/Search stations/)).toHaveValue("evergreen");
+  expect(radioQueries.at(-1)).not.toContain("language="); // the old Kannada filter was cleared
+
+  await page.keyboard.press("/");
+  await findBox(page).fill("evergreen");
+  await finder(page).getByRole("button", { name: /Search YouTube for “evergreen”/ }).click();
+  await expect(section(page, "video").getByText("Evergreen songs, a stand-in result")).toBeVisible({ timeout: 30_000 });
+});
+
+test("search finds this browser's own stations, videos and playlists", async ({ page }) => {
+  await page.addInitScript((station) => {
+    localStorage.setItem("xplor9.radio.favourites", JSON.stringify([station]));
+    localStorage.setItem(
+      "xplor9.video.history",
+      JSON.stringify([{ key: "dQw4w9WgXcQ", title: "Monsoon evening jam", by: "Test channel", source: { provider: "youtube", videoId: "dQw4w9WgXcQ" } }]),
+    );
+  }, STATION);
+  await home(page);
+  await page.keyboard.press("/");
+  await findBox(page).fill("evergreen");
+  await expect(finder(page).getByRole("region", { name: "Your stations" })).toContainText("Evergreen Melodies FM");
+  await findBox(page).fill("monsoon");
+  await expect(finder(page).getByRole("region", { name: "Your videos" })).toContainText("Monsoon evening jam");
+});
