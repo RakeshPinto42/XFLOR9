@@ -1,14 +1,14 @@
 /* =====================================================================================
    XPLOR9 hub. Cream paper, loud orange, deep plum and a yellow highlight; chunky outlines and
    hard offset shadows, like stickers and 90s toy packaging. Shrikhand for display, Hanken
-   Grotesk for everything you read. The section interiors keep their own kit (desktop.css).
+   Grotesk for everything you read. The section interiors use the quieter kit in kit.css.
    ===================================================================================== */
 
-html:has(.xp-root.hub) {
+html:has(.hub) {
   background: #fff3e3;
 }
 
-.xp-root.hub {
+.hub {
   --hub-paper: #fff3e3;
   --hub-card: #fffaf3;
   --hub-orange: #ff6b1a;
@@ -22,8 +22,6 @@ html:has(.xp-root.hub) {
   --hub-text: var(--font-hanken), system-ui, sans-serif;
 
   position: relative;
-  inset: auto;
-  overflow: visible;
   display: block;
   min-height: 100dvh;
   background: var(--hub-paper);
@@ -34,7 +32,7 @@ html:has(.xp-root.hub) {
 }
 
 /* A section fills the screen under the header; the page itself doesn't scroll. */
-.xp-root.hub[data-mode="section"] {
+.hub[data-mode="section"] {
   display: flex;
   height: 100dvh;
   flex-direction: column;

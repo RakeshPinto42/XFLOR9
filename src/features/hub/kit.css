@@ -1,0 +1,268 @@
+/* =====================================================================================
+   The interface kit inside every section: buttons, inputs, toolbars, tabs, tables, lists,
+   menus. Same family as the hub (warm paper, plum ink, orange and yellow) but quieter and
+   denser, because this is where people actually work: compact controls, hairline warm
+   borders, plum for selection, orange for "on".
+   Sections read these tokens; the hub sets them once on its root.
+   ===================================================================================== */
+
+.hub {
+  --xp-font: var(--font-hanken), system-ui, sans-serif;
+  --xp-mono: var(--font-geist-mono), ui-monospace, "Cascadia Mono", monospace;
+  --ui-bg: #fffdf9;
+  --ui-surface: #fff5e8;
+  --ui-surface-2: #fbe6cd;
+  --ui-line: #ecdcc8;
+  --ui-line-strong: #cbb59c;
+  --ui-text: #2b1240;
+  --ui-muted: #6e5a78;
+  /* Selection: plum with paper text. "On" and primary actions: orange with plum text. */
+  --ui-accent: #4a2370;
+  --ui-accent-soft: #f1e6f6;
+  --ui-hot: #ff6b1a;
+  --ui-focus: #2b1240;
+  --ui-warn-bg: #fff1c2;
+  --ui-warn-line: #f0c04a;
+  /* Older names the sections still read. */
+  --xp-face: var(--ui-surface);
+  --xp-text: var(--ui-text);
+  --xp-select: var(--ui-accent);
+  --xp-focus: var(--ui-hot);
+  /* Native sliders, checkboxes and radio buttons. */
+  accent-color: var(--ui-accent);
+}
+
+.xp-button {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 3px 12px;
+  border: 1.5px solid var(--ui-line-strong);
+  border-radius: 8px;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    border-color 120ms,
+    transform 80ms;
+}
+.xp-button:hover:not(:disabled) {
+  border-color: var(--ui-text);
+}
+.xp-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.xp-button[aria-pressed="true"],
+.xp-button--primary {
+  border-color: var(--ui-text);
+  background: var(--ui-hot);
+  color: var(--ui-text);
+}
+.xp-button:disabled {
+  border-color: var(--ui-line);
+  color: #a99bb0;
+}
+.xp-button:focus-visible,
+.xp-input:focus-visible,
+.xp-tab:focus-visible,
+.xp-menubar-top:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}
+.xp-input {
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1.5px solid var(--ui-line-strong);
+  border-radius: 8px;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font: inherit;
+}
+.xp-input:focus {
+  border-color: var(--ui-text);
+}
+
+.xp-toolbar {
+  border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+.xp-statusbar {
+  border-top: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.xp-sidebar-heading {
+  padding: 10px 12px 4px;
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.xp-tab {
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--ui-muted);
+  font-weight: 600;
+}
+.xp-tab:hover {
+  color: var(--ui-text);
+}
+.xp-tab[aria-selected="true"] {
+  position: relative;
+  z-index: 1;
+  border-color: var(--ui-line);
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  box-shadow: inset 0 3px 0 var(--ui-hot);
+}
+.xp-tabpanel {
+  margin-top: -1px;
+  border: 1px solid var(--ui-line);
+  border-radius: 0 8px 8px 8px;
+  background: var(--ui-bg);
+}
+
+.xp-groupbox {
+  padding: 8px 12px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+}
+.xp-groupbox > legend {
+  padding: 0 4px;
+  font-weight: 700;
+}
+.xp-notice {
+  padding: 8px 12px;
+  border: 1px solid var(--ui-warn-line);
+  border-radius: 8px;
+  background: var(--ui-warn-bg);
+}
+.xp-table {
+  border-collapse: collapse;
+}
+.xp-table th,
+.xp-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--ui-line);
+  text-align: left;
+  vertical-align: middle;
+}
+.xp-table thead th {
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.xp-table td:last-child {
+  text-align: right;
+}
+
+/* Menu bars inside a section (the games' Game / Speed / Help). */
+.xp-menubar {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 3px 5px;
+  border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font-family: var(--xp-font);
+  font-size: 13px;
+}
+.xp-menubar-top {
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.xp-menubar-top:hover,
+.xp-menubar-top[aria-expanded="true"] {
+  background: var(--ui-accent);
+  color: #fff;
+}
+.xp-menu {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  z-index: 50;
+  display: flex;
+  min-width: 190px;
+  flex-direction: column;
+  padding: 4px;
+  border: 1.5px solid var(--ui-text);
+  border-radius: 10px;
+  background: var(--ui-bg);
+  box-shadow: 3px 4px 0 var(--ui-text);
+}
+.xp-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 4px;
+  border-radius: 6px;
+  text-align: left;
+}
+.xp-menu-item:hover,
+.xp-menu-item:focus-visible {
+  outline: none;
+  background: var(--ui-accent);
+  color: #fff;
+}
+.xp-menu-item[aria-disabled="true"] {
+  color: #a99bb0;
+  background: none;
+}
+.xp-menu-check {
+  width: 14px;
+  font-size: 9px;
+  text-align: center;
+}
+.xp-menu-hint {
+  color: var(--ui-muted);
+  font-size: 11.5px;
+}
+.xp-menu-item:hover .xp-menu-hint,
+.xp-menu-item:focus-visible .xp-menu-hint {
+  color: rgb(255 255 255 / 0.8);
+}
+.xp-menu-sep {
+  height: 1px;
+  margin: 3px 6px;
+  background: var(--ui-line);
+}
+
+/* A section that stopped working (crash isolation). */
+.xp-crash {
+  display: flex;
+  height: 100%;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 22px;
+  overflow: auto;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font-family: var(--xp-font);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.xp-crash h3 {
+  margin-bottom: 4px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.xp-crash p + p {
+  margin-top: 6px;
+  color: var(--ui-muted);
+}
+.xp-link {
+  color: var(--ui-accent);
+  font-weight: 600;
+  text-decoration: underline;
+}

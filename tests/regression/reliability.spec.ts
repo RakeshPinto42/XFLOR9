@@ -48,7 +48,7 @@ test("a failing section stays in its frame: the rest of the site carries on, and
   await page.getByRole("link", { name: "Notes" }).click();
   const crashed = win(page, "notepad").getByTestId("app-crashed");
   await expect(crashed).toBeVisible({ timeout: 15_000 });
-  await expect(crashed).toContainText("Notepad has stopped working");
+  await expect(crashed).toContainText("Notes has stopped working");
   // Everything else still works.
   await nav(page).getByRole("link", { name: "Games" }).click();
   await win(page, "games").getByRole("button", { name: "Play Saanp" }).click();

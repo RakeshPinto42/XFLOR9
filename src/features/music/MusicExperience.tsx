@@ -366,12 +366,12 @@ function Visualiser({ active, mode }: { active: boolean; mode: "spectrum" | "vid
         const h = Math.round((v / 255) * c.height);
         peaks[i] = Math.max(h, peaks[i] - 0.6);
         const grad = g.createLinearGradient(0, c.height, 0, 0);
-        grad.addColorStop(0, "#1fbf3a");
-        grad.addColorStop(0.6, "#d8d82a");
+        grad.addColorStop(0, "#ffd23f");
+        grad.addColorStop(0.6, "#ff8a2a");
         grad.addColorStop(1, "#e8452a");
         g.fillStyle = grad;
         g.fillRect(i * w + 1, c.height - h, w - 2, h);
-        g.fillStyle = "#c8c8d8";
+        g.fillStyle = "#fff3e3";
         g.fillRect(i * w + 1, c.height - Math.round(peaks[i]) - 1, w - 2, 1);
       }
     };
@@ -962,15 +962,15 @@ function TapeArt({ cassette: c, size, className }: { cassette: Cassette; size: n
       <rect width="64" height="64" rx="6" fill={c.colours.shell} />
       <rect x="6" y="9" width="52" height="34" rx="3" fill={c.colours.label} />
       {!small && (
-        <text x="32" y="19.5" textAnchor="middle" fontSize="6.2" fontWeight="700" fill="#1b2030" fontFamily="var(--font-geist), sans-serif">
+        <text x="32" y="19.5" textAnchor="middle" fontSize="6.2" fontWeight="700" fill="#2b1240" fontFamily="var(--font-hanken), sans-serif">
           {c.name.length > 18 ? `${c.name.slice(0, 17)}…` : c.name}
         </text>
       )}
-      <rect x="14" y="24" width="36" height="13" rx="6.5" fill="#1b2030" opacity="0.88" />
-      <circle cx="21" cy="30.5" r="4" fill="#f4f1e8" />
-      <circle cx="43" cy="30.5" r="4" fill="#f4f1e8" />
-      <circle cx="21" cy="30.5" r="1.6" fill="#1b2030" />
-      <circle cx="43" cy="30.5" r="1.6" fill="#1b2030" />
+      <rect x="14" y="24" width="36" height="13" rx="6.5" fill="#2b1240" opacity="0.88" />
+      <circle cx="21" cy="30.5" r="4" fill="#fff3e3" />
+      <circle cx="43" cy="30.5" r="4" fill="#fff3e3" />
+      <circle cx="21" cy="30.5" r="1.6" fill="#2b1240" />
+      <circle cx="43" cy="30.5" r="1.6" fill="#2b1240" />
       <path d="M12 58 l5 -10 h30 l5 10z" fill="#000" opacity="0.18" />
       <rect width="64" height="22" rx="6" fill="#fff" opacity="0.08" />
     </svg>

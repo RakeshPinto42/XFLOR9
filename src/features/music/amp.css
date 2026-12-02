@@ -47,7 +47,7 @@
   gap: 8px;
   padding: 6px 12px;
   border-bottom: 1px solid var(--ui-line);
-  background: linear-gradient(180deg, #fafbfd, #eef1f6);
+  background: linear-gradient(180deg, #fafbfd, #fcf3e8);
   color: var(--ui-muted);
   font-size: 12px;
   font-weight: 600;
@@ -64,16 +64,16 @@
 /* ---------- the deck (main panel and equaliser) ---------- */
 .amp-main,
 .amp-eqp {
-  border-color: #0e121a;
-  background: linear-gradient(180deg, #2b3142, #1a1e29 60%, #151923);
-  color: #e6eaf3;
+  border-color: #180a1e;
+  background: linear-gradient(180deg, #401f4e, #271330 60%, #210f29);
+  color: #f6ede3;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
 }
 .amp-main .amp-strip,
 .amp-eqp .amp-strip {
   border-bottom-color: rgb(255 255 255 / 0.08);
   background: transparent;
-  color: #9aa6c0;
+  color: #b5a2b8;
 }
 .amp-brand {
   color: #f2601d;
@@ -84,11 +84,11 @@
   gap: 10px;
   margin: 10px 12px 8px;
   padding: 8px;
-  border: 1px solid #05080c;
+  border: 1px solid #09040d;
   border-radius: 6px;
-  background: radial-gradient(120% 140% at 30% 0%, #10231a, #060b09 70%);
+  background: radial-gradient(120% 140% at 30% 0%, #1e0e25, #060b09 70%);
   box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.6);
-  color: #79f2a0;
+  color: #ffdd6c;
   font-family: var(--xp-mono);
 }
 .amp-art {
@@ -112,13 +112,13 @@
   font-size: 11px;
 }
 .amp-time {
-  color: #8dffb1;
+  color: #ffe48d;
   font-family: var(--xp-mono);
   font-size: 24px;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
   line-height: 1;
-  text-shadow: 0 0 8px rgb(121 242 160 / 0.35);
+  text-shadow: 0 0 8px rgb(255 221 108 / 0.35);
 }
 .amp-vis {
   position: relative;
@@ -133,7 +133,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  color: rgb(121 242 160 / 0.6);
+  color: rgb(255 221 108 / 0.6);
   font-size: 10px;
 }
 .amp-display-right {
@@ -161,7 +161,7 @@
 }
 .amp-info {
   overflow: hidden;
-  color: rgb(121 242 160 / 0.7);
+  color: rgb(255 221 108 / 0.7);
   font-size: 10.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -194,10 +194,10 @@
   width: 34px;
   height: 28px;
   place-items: center;
-  border: 1px solid #0b0e14;
+  border: 1px solid #130817;
   border-radius: 5px;
-  background: linear-gradient(180deg, #4a5268, #2b3141);
-  color: #eef2fa;
+  background: linear-gradient(180deg, #67367c, #3f1f4d);
+  color: #fffae9;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15);
 }
 .amp-button svg {
@@ -205,10 +205,10 @@
   height: 13px;
 }
 .amp-button:hover {
-  background: linear-gradient(180deg, #59637d, #33394c);
+  background: linear-gradient(180deg, #7c4195, #4a255a);
 }
 .amp-button[aria-pressed="true"] {
-  color: #8dffb1;
+  color: #ffe48d;
 }
 .amp-toggles {
   display: flex;
@@ -238,9 +238,9 @@
 }
 .amp-main .amp-toggle,
 .amp-eqp .amp-toggle {
-  border-color: #0b0e14;
-  background: #2a3040;
-  color: #d9dfeb;
+  border-color: #130817;
+  background: #3e1e4c;
+  color: #f1e3d3;
 }
 .amp-main .amp-toggle[aria-pressed="true"],
 .amp-eqp .amp-toggle[aria-pressed="true"] {
@@ -259,12 +259,12 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #9aa6c0;
+  color: #b5a2b8;
   font-size: 11.5px;
 }
 .amp-slider input {
   width: 96px;
-  accent-color: #79f2a0;
+  accent-color: #ffdd6c;
 }
 .amp :focus-visible {
   outline: 2px solid #f2601d;
@@ -278,15 +278,15 @@
   align-items: center;
   gap: 8px;
   padding: 8px 12px 0;
-  color: #9aa6c0;
+  color: #b5a2b8;
   font-size: 12px;
 }
 .amp-select {
   padding: 2px 4px;
-  border: 1px solid #0b0e14;
+  border: 1px solid #130817;
   border-radius: 4px;
-  background: #2a3040;
-  color: #e6eaf3;
+  background: #3e1e4c;
+  color: #f6ede3;
   font: inherit;
 }
 .amp-eq {
@@ -305,7 +305,7 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  color: #9aa6c0;
+  color: #b5a2b8;
   font-family: var(--xp-mono);
   font-size: 9.5px;
 }
@@ -314,11 +314,11 @@
   height: 84px;
   writing-mode: vertical-lr;
   direction: rtl;
-  accent-color: #79f2a0;
+  accent-color: #ffdd6c;
 }
 .amp-note {
   padding: 0 12px 10px;
-  color: #9aa6c0;
+  color: #b5a2b8;
   font-size: 11.5px;
 }
 
@@ -510,11 +510,11 @@
 }
 .amp-lib-table td {
   padding: 6px 10px;
-  border-bottom: 1px solid #eef1f6;
+  border-bottom: 1px solid #fcf3e8;
   vertical-align: middle;
 }
 .amp-lib-table tr:hover td {
-  background: #f7f9fc;
+  background: #fffcf4;
 }
 .amp-lib-table tr[aria-current="true"] td {
   background: var(--ui-accent-soft);

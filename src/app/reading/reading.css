@@ -1,6 +1,6 @@
-/* Reading Room (D2): Explorer-style pages. One set of tokens, scoped to the Reading Room, retunes
-   every page here (shelf, book details, reader controls) to the desktop's clean light look, so the
-   reader and the import isolation keep their own code untouched. */
+/* Reading Room: one set of tokens, scoped to the Reading Room, retunes every page here (shelf,
+   book details, reader controls) to the hub's quieter interior kit (warm paper, plum ink, orange
+   and yellow), so the reader and the import isolation keep their own code untouched. */
 
 html {
   /* The XPLOR9 wordmark keeps its own face even where headings change. */
@@ -8,22 +8,22 @@ html {
 }
 
 .reading-site {
-  --color-plastic: #f4f6fa;
-  --color-panel: #ffffff;
-  --color-ink: #141a26;
-  --color-ink-soft: #5b6577;
-  --color-reading: #cfe3fb;
+  --color-plastic: #fff5e8;
+  --color-panel: #fffdf9;
+  --color-ink: #2b1240;
+  --color-ink-soft: #6e5a78;
+  --color-reading: #f1e6f6;
   --color-music: #e2492f;
-  --color-tv: #2a62d9;
+  --color-tv: #4a2370;
   --color-radio: #f2a93b;
-  --font-shrikhand: var(--font-geist);
-  --font-hanken: var(--font-geist);
-  --rx-line: #d5dbe6;
-  --rx-accent: #2a62d9;
-  --rx-accent-soft: #e3ecfc;
-  background: #f4f6fa;
-  color: #141a26;
-  font-family: var(--font-geist), "Segoe UI", system-ui, sans-serif;
+  --font-shrikhand: var(--font-hanken);
+  --rx-line: #ecdcc8;
+  --rx-accent: #4a2370;
+  --rx-accent-soft: #f1e6f6;
+  background: #fff5e8;
+  color: #2b1240;
+  font-family: var(--font-hanken), system-ui, sans-serif;
+  accent-color: var(--rx-accent);
 }
 .reading-site .logo-mark {
   font-family: var(--font-brand), serif;
@@ -33,7 +33,7 @@ html {
   font-weight: 650;
   letter-spacing: -0.01em;
 }
-/* Pill buttons and links become desktop buttons. */
+/* Pill buttons and links become the kit's compact rounded buttons. */
 .reading-site :is(a, button, label, select).rounded-full {
   border-radius: 6px;
 }
@@ -56,19 +56,21 @@ html {
 }
 .rx-tasks {
   padding: 14px 12px;
-  background: linear-gradient(180deg, #7ba2e7, #6182d6 40%, #5a79cf);
+  border-right: 1px solid var(--rx-line);
+  background: var(--color-plastic);
 }
 .rx-panel {
   margin-bottom: 14px;
   overflow: hidden;
-  border-radius: 8px 8px 4px 4px;
-  background: #dde6fb;
-  box-shadow: 0 1px 2px rgb(20 40 100 / 0.25);
+  border: 1px solid var(--rx-line);
+  border-radius: 10px;
+  background: var(--color-panel);
 }
 .rx-panel h2 {
-  padding: 7px 12px;
-  background: linear-gradient(90deg, #ffffff, #c7d6f7);
-  color: #1d3b8a;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rx-line);
+  box-shadow: inset 3px 0 0 #ff6b1a;
+  color: var(--color-ink);
   font-size: 13px;
   font-weight: 700;
 }
@@ -84,7 +86,7 @@ html {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: #1d3b8a;
+  color: #4a2370;
   cursor: pointer;
   font-size: 13px;
   text-align: left;
@@ -96,7 +98,7 @@ html {
 }
 .rx-panel p {
   padding: 8px 12px 10px;
-  color: #2b3a66;
+  color: #6e5a78;
   font-size: 12.5px;
   line-height: 1.45;
 }
@@ -118,7 +120,7 @@ html {
   font-weight: 650;
 }
 .rx-head p {
-  color: #5b6577;
+  color: #6e5a78;
   font-size: 13.5px;
 }
 .rx-folder {
@@ -138,20 +140,20 @@ html {
   padding: 8px 10px;
   border: 1px solid var(--rx-line);
   border-radius: 8px;
-  background: linear-gradient(180deg, #fbfcfe, #f1f4f9);
+  background: var(--color-plastic);
 }
 .rx-search {
   min-width: 200px;
   flex: 1;
   padding: 5px 9px;
-  border: 1px solid #b7c1d3;
+  border: 1px solid #cbb59c;
   border-radius: 6px;
   background: #fff;
 }
 .rx-views {
   display: inline-flex;
   padding: 2px;
-  border: 1px solid #b7c1d3;
+  border: 1px solid #cbb59c;
   border-radius: 6px;
   background: #fff;
 }
@@ -173,13 +175,13 @@ html {
 }
 .rx-chips > span {
   width: 72px;
-  color: #5b6577;
+  color: #6e5a78;
   font-size: 12.5px;
   font-weight: 600;
 }
 .rx-chip {
   padding: 3px 10px;
-  border: 1px solid #b7c1d3;
+  border: 1px solid #cbb59c;
   border-radius: 6px;
   background: #fff;
   font-size: 12.5px;
@@ -206,13 +208,13 @@ html {
   text-align: center;
 }
 .rx-icon:hover {
-  border-color: #c7d6f7;
-  background: #f2f6fe;
+  border-color: #fbe6cd;
+  background: #fff5e8;
 }
 .rx-icon .book-cover {
   width: 86px;
   margin: 0 auto;
-  box-shadow: 2px 3px 8px rgb(20 30 60 / 0.25);
+  box-shadow: 2px 3px 8px rgb(44 19 61 / 0.25);
 }
 .rx-icon-title {
   margin-top: 8px;
@@ -221,7 +223,7 @@ html {
   line-height: 1.3;
 }
 .rx-icon-meta {
-  color: #5b6577;
+  color: #6e5a78;
   font-size: 12px;
 }
 .rx-details {
@@ -233,8 +235,8 @@ html {
 .rx-details th {
   padding: 6px 10px;
   border-bottom: 1px solid var(--rx-line);
-  background: #fafbfd;
-  color: #5b6577;
+  background: var(--color-plastic);
+  color: #6e5a78;
   font-size: 12px;
   font-weight: 600;
   text-align: left;
@@ -244,10 +246,10 @@ html {
 }
 .rx-details td {
   padding: 6px 10px;
-  border-bottom: 1px solid #eef1f6;
+  border-bottom: 1px solid #fcf3e8;
 }
 .rx-details tr:hover td {
-  background: #f7f9fc;
+  background: #fffcf4;
 }
 .rx-details a {
   display: inline-flex;

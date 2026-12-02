@@ -14,7 +14,7 @@ import { clearAppData, createBackupBlob, formatBytes, restartWithNotice, restore
 import { DATA_APPS, dataApp, type DataAppId } from "@/features/data/registry";
 
 /**
- * Control Panel → Your data: back up everything to a file, restore it (validated first, all or
+ * Settings → Your data: back up everything to a file, restore it (validated first, all or
  * nothing), see the storage each app uses, and clear one app's data or everything.
  */
 

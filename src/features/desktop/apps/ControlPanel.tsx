@@ -18,7 +18,7 @@ export function ControlPanel() {
   // After a restore or clear, XPLOR9 reloads and Settings reopens on Your data with the result.
   const [tab, setTab] = useState<Tab>(() => (pendingDataNotice() ? "data" : "sound"));
   return (
-    <div className="flex h-full flex-col bg-[var(--xp-face)] p-3 text-[13px] text-black">
+    <div className="flex h-full flex-col bg-[var(--xp-face)] p-3 text-[13px] text-[var(--ui-text)]">
       <div role="tablist" aria-label="Settings" className="flex flex-wrap gap-0.5">
         {TABS.map((t) => (
           <button key={t.id} id={`cp-tab-${t.id}`} role="tab" type="button" aria-selected={tab === t.id} aria-controls="cp-panel" onClick={() => setTab(t.id)} className="xp-tab">

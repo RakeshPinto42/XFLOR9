@@ -10,7 +10,7 @@ import { getMixer } from "@/lib/sound/browser";
 import { HomeView, type HomeData } from "./HomeView";
 import { HubIcon, type HubIconName } from "./icons";
 import { NowPlayingPanel } from "./NowPlayingPanel";
-import "@/features/desktop/desktop.css";
+import "./kit.css";
 import "./hub.css";
 
 /**
@@ -95,7 +95,7 @@ export function Hub({ data, home }: { data: DesktopData; home: HomeData }) {
   const current = navOf(view);
 
   return (
-    <div className="xp-root hub" data-mode={view === "home" ? "home" : "section"}>
+    <div className="hub" data-mode={view === "home" ? "home" : "section"}>
       <a href="#main" className="skip-link">
         Skip to content
       </a>
