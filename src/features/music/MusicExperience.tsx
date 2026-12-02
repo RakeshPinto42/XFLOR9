@@ -5,13 +5,14 @@ import { EmbedPlayer, type EmbedPlayerHandle } from "@/features/media/EmbedPlaye
 import { MEDIA_LANGUAGES, PROVIDER_NAMES, sourcePage } from "@/features/media/catalogue";
 import { getPlaybackEngine, usePlayback } from "@/lib/playback/browser";
 import { useMediaSession } from "@/lib/playback/mediaFocus";
+import { useRequest } from "@/lib/request";
 import { useLocalStore } from "@/lib/storage/store";
 import { getAnalyser } from "./audioGraph";
 import { cassettePlayback, type Cassette } from "./catalogue";
 import { EQ_BANDS, EQ_LIMIT, EQ_PRESETS, bandLabel, presetName } from "./eq";
 import { addedId, deletePlaylist, findByName, removeFromPlaylist, removeVideo, renamePlaylist, savePlaylist } from "./library";
 import { entryPlayback, initMusic, music, musicEq, musicView, useMusic, type Entry, type EntryTrack, type VideoNow } from "./musicPlayer";
-import { musicFavourites, musicLibrary, musicRecents, toggleMusicFavourite } from "./musicStores";
+import { musicFavourites, musicLibrary, musicRecents, musicRequest, toggleMusicFavourite } from "./musicStores";
 import { append, clear, clock, move, removeAt, replaceAll } from "./playlist";
 import { parseTrackId } from "./queue";
 import "./amp.css";
@@ -42,6 +43,16 @@ type PlayState = "playing" | "paused" | "stopped" | "loading" | "problem";
 export function MusicExperience({ cassettes, uploaders }: { cassettes: Cassette[]; uploaders: Record<string, string> }) {
   useState(() => initMusic(cassettes)); // once, before the first render reads the player
   useEffect(() => music.mount(), []);
+  // A tape or song chosen elsewhere (the home page). After mount, so a video can start.
+  const [shownTape, setShownTape] = useState<{ id: string; n: number } | null>(null);
+  useRequest(musicRequest, (ask) => {
+    if (ask.kind === "song") return playSong(ask.id);
+    const tape = cassettes.find((c) => c.id === ask.id);
+    if (!tape) return;
+    setShownTape((s) => ({ id: tape.id, n: (s?.n ?? 0) + 1 }));
+    music.setPlaylist((p) => replaceAll(p, tape.tracks.map((t) => t.id), 0));
+    music.playAt(0);
+  });
   const { playlist, video, skip } = useMusic();
   const audio = usePlayback();
   const view = useLocalStore(musicView);
@@ -126,7 +137,7 @@ export function MusicExperience({ cassettes, uploaders }: { cassettes: Cassette[
       </div>
       <div className="amp-side">
         {video && current && <VideoPane video={video} entry={current} uploaders={uploaders} />}
-        <Library ref={libraryRef} cassettes={cassettes} uploaders={uploaders} currentId={current?.track.id ?? null} />
+        <Library ref={libraryRef} cassettes={cassettes} uploaders={uploaders} currentId={current?.track.id ?? null} show={shownTape} />
       </div>
     </div>
   );
@@ -642,6 +653,15 @@ function VideoPane({ video, entry, uploaders }: { video: VideoNow; entry: Entry;
 
 // ---------------------------------------------------------------------------- library
 
+/** Plays one song: from its place in the playlist, or added to the end. */
+function playSong(id: string) {
+  const p = music.get().playlist;
+  const at = p.items.indexOf(id);
+  if (at >= 0) return music.playAt(at);
+  music.setPlaylist(append(p, [id]));
+  music.playAt(music.get().playlist.items.length - 1);
+}
+
 type Shelf = { kind: "tape"; id: string } | { kind: "favourites" } | { kind: "recent" } | { kind: "saved"; id: string } | { kind: "added" };
 
 const Library = function Library({
@@ -649,13 +669,21 @@ const Library = function Library({
   cassettes,
   uploaders,
   currentId,
+  show,
 }: {
   ref: React.Ref<HTMLElement>;
   cassettes: Cassette[];
   uploaders: Record<string, string>;
   currentId: string | null;
+  /** A tape asked for from elsewhere: the shelf switches to it (n changes with each request). */
+  show: { id: string; n: number } | null;
 }) {
-  const [shelf, setShelf] = useState<Shelf>({ kind: "tape", id: cassettes[0].id });
+  const [shelf, setShelf] = useState<Shelf>({ kind: "tape", id: show?.id ?? cassettes[0].id });
+  const [shownN, setShownN] = useState(show?.n ?? 0);
+  if (show && show.n !== shownN) {
+    setShownN(show.n);
+    setShelf({ kind: "tape", id: show.id });
+  }
   const [editing, setEditing] = useState<"rename" | "delete" | null>(null);
   const favourites = useLocalStore(musicFavourites);
   const recents = useLocalStore(musicRecents);
@@ -694,13 +722,6 @@ const Library = function Library({
   const playFrom = (start: number) => {
     music.setPlaylist((p) => replaceAll(p, ids, start));
     music.playAt(start);
-  };
-  const playOne = (id: string) => {
-    const p = music.get().playlist;
-    const at = p.items.indexOf(id);
-    if (at >= 0) return music.playAt(at);
-    music.setPlaylist(append(p, [id]));
-    music.playAt(music.get().playlist.items.length - 1);
   };
   const open = (next: Shelf) => {
     setShelf(next);
@@ -820,14 +841,14 @@ const Library = function Library({
                 {rows.map(({ e, at }) => {
                   const fav = favourites.includes(e.track.id);
                   return (
-                    <tr key={`${e.cassette.id}:${e.track.id}:${at}`} aria-current={currentId === e.track.id ? "true" : undefined} data-testid="music-track" onDoubleClick={() => playOne(e.track.id)}>
+                    <tr key={`${e.cassette.id}:${e.track.id}:${at}`} aria-current={currentId === e.track.id ? "true" : undefined} data-testid="music-track" onDoubleClick={() => playSong(e.track.id)}>
                       <td className="font-bold">{e.track.title}</td>
                       <td>{trackMeta(e.track)}</td>
                       <td className="amp-col-src" title={rightsLine(e.track, uploaders)}>
                         {isVideoEntry(e) ? "YouTube" : "Record"}
                       </td>
                       <td className="amp-lib-actions">
-                        <button type="button" className="amp-mini" onClick={() => playOne(e.track.id)} aria-label={`Play ${e.track.title}`}>
+                        <button type="button" className="amp-mini" onClick={() => playSong(e.track.id)} aria-label={`Play ${e.track.title}`}>
                           ▶
                         </button>
                         <button type="button" className="amp-mini" onClick={() => music.setPlaylist((p) => append(p, [e.track.id]))} aria-label={`Add ${e.track.title} to the playlist`}>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { readerPath, readingRequest } from "@/features/reading/readingRequest";
+import { useRequest } from "@/lib/request";
 
 /**
  * The Reading Room runs as its own page inside the window (a same-origin frame), exactly as it
@@ -14,6 +16,11 @@ export function ReadingRoomApp() {
   const [loading, setLoading] = useState(true);
 
   const history = () => frame.current?.contentWindow?.history;
+
+  // A book chosen elsewhere (the home page) opens in the reader, at the saved place.
+  useRequest(readingRequest, (bookId) => {
+    if (frame.current) frame.current.src = readerPath(bookId);
+  });
 
   // The Reading Room moves between pages without full reloads, so the frame's load event alone
   // misses most of them: the address follows the frame's location instead (same origin).

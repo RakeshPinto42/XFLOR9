@@ -137,3 +137,89 @@ test.describe("phone", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 });
+
+// ---------------------------------------------------------------- cards that start something
+
+/** YouTube stand-in: reports ready + playing, so nothing leaves the machine. */
+async function stubYouTube(page: Page) {
+  await page.route("https://www.youtube-nocookie.com/embed/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<body style="margin:0;background:#123;color:#fff">stand-in<script>
+        let started=false; const send=(o)=>parent.postMessage(JSON.stringify(o),"*");
+        addEventListener("message",(e)=>{ try{ const m=JSON.parse(e.data);
+          if(m.event==="listening" && !started){ started=true; send({event:"onReady"}); send({event:"onStateChange",info:1}); }
+        }catch{} });
+      </script></body>`,
+    }),
+  );
+}
+const picks = (page: Page) => page.getByRole("region", { name: "Start with one of these" });
+
+test("a tape card plays that tape in Music; a channel card starts that channel on TV", async ({ page }) => {
+  await stubYouTube(page);
+  await home(page);
+  await picks(page).getByRole("button", { name: "Play tape: Shaadi Season" }).click();
+  const music = section(page, "music");
+  await expect(music.getByRole("region", { name: "Media library" }).getByRole("heading", { name: "Shaadi Season" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("now-playing")).toHaveAttribute("aria-label", "Now playing: Pehla Pehla Pyaar");
+
+  await nav(page).getByRole("link", { name: "Home" }).click();
+  await picks(page).getByRole("button", { name: "Watch channel: Story Hour" }).click();
+  await expect(section(page, "tv")).toBeVisible();
+  await expect(page.getByTestId("now-playing")).toHaveAttribute("aria-label", "Now playing: Tehreer: Munshi Premchand Ki", { timeout: 30_000 });
+});
+
+/** Writes one reading-progress record the way the reader saves it (database version 3). */
+async function seedReadingProgress(page: Page, bookId: string, fraction: number) {
+  await page.evaluate(
+    async ({ bookId, fraction }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open("xplor9-reading", 3);
+        req.onupgradeneeded = () => {
+          const d = req.result;
+          d.createObjectStore("progress", { keyPath: "bookKey" });
+          d.createObjectStore("bookmarks", { keyPath: "id" }).createIndex("byBook", "bookKey");
+          d.createObjectStore("favourites", { keyPath: "bookKey" });
+          d.createObjectStore("recent", { keyPath: "bookKey" });
+          d.createObjectStore("imports", { keyPath: "id" });
+          d.createObjectStore("importFiles", { keyPath: "id" });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("progress", "readwrite");
+        tx.objectStore("progress").put({ bookKey: `cat:${bookId}`, cfi: "epubcfi(/6/4!/4/2/1:0)", fraction, chapter: null, updatedAt: Date.now() });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    },
+    { bookId, fraction },
+  );
+}
+
+test("pick up where you left off: nothing on a first visit, then the last song, programme and book", async ({ page }) => {
+  await stubYouTube(page);
+  await home(page);
+  await expect(page.getByRole("region", { name: "Pick up where you left off" })).toHaveCount(0);
+
+  await page.evaluate(() => {
+    localStorage.setItem("xplor9.music.recents", JSON.stringify(["pehla-pehla-pyaar", "dheere-dheere"]));
+    localStorage.setItem("xplor9.tv.recents", JSON.stringify(["tehreer"]));
+  });
+  await seedReadingProgress(page, "treasure-island", 0.42);
+  await page.reload();
+  const row = page.getByRole("region", { name: "Pick up where you left off" });
+  await expect(row.getByRole("button")).toHaveCount(3);
+  await expect(row.getByRole("button", { name: "Continue reading Treasure Island" })).toContainText("42% read");
+
+  await row.getByRole("button", { name: "Continue reading Treasure Island" }).click();
+  await expect(page.locator('iframe[title="Reading Room"]')).toHaveAttribute("src", "/reading/treasure-island/read");
+
+  await nav(page).getByRole("link", { name: "Home" }).click();
+  await row.getByRole("button", { name: "Play Pehla Pehla Pyaar" }).click();
+  await expect(section(page, "music")).toBeVisible();
+  await expect(page.getByTestId("now-playing")).toHaveAttribute("aria-label", "Now playing: Pehla Pehla Pyaar", { timeout: 30_000 });
+});

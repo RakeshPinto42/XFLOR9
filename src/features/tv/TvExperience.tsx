@@ -10,9 +10,10 @@ import type { PlayerEvent } from "@/features/media/playerMessages";
 import { getPlaybackEngine, usePlayback } from "@/lib/playback/browser";
 import { AddToMusic, addableVideo } from "@/features/music/AddToMusic";
 import { useMediaSession } from "@/lib/playback/mediaFocus";
+import { useRequest } from "@/lib/request";
 import { useLocalStore } from "@/lib/storage/store";
 import { WATCH_ACCESS, type Programme, type TvCatalogue, type TvChannel } from "./catalogue";
-import { recordTvWatch, toggleTvFavourite, tvFavourites, tvRecents } from "./tvStores";
+import { recordTvWatch, toggleTvFavourite, tvFavourites, tvRecents, tvRequest } from "./tvStores";
 
 /**
  * Television (D2): the family set as a desktop media player. A channel selector (numbered, like
@@ -63,6 +64,17 @@ export function TvExperience({ catalogue, uploaders }: { catalogue: TvCatalogue;
     recordTvWatch(programme.id);
     revealPlayer(screen.current);
   }, []);
+
+  // A channel or programme chosen elsewhere (the home page).
+  useRequest(tvRequest, (ask) => {
+    if (ask.kind === "programme") {
+      const at = byId.get(ask.id);
+      if (at) watch(at.channel, at.programme);
+      return;
+    }
+    const channel = catalogue.channels.find((c) => c.id === ask.id);
+    if (channel?.programmes[0]) watch(channel, channel.programmes[0]);
+  });
 
   const switchOff = useCallback(() => {
     setNow(null);

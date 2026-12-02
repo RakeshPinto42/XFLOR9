@@ -766,6 +766,16 @@ html:has(.xp-root.hub) {
   color: var(--hub-plum-soft);
 }
 
+/* Pick up where you left off: one card per thing you used last, side by side. */
+.continue-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+}
+.continue-list .pick-art {
+  max-width: 220px;
+}
+
 /* Footer: an orange wave along the bottom of the page. */
 .hub-footer {
   position: relative;

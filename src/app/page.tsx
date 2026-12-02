@@ -44,11 +44,11 @@ const data: DesktopData = {
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /** Home page picks: tapes, TV channels and the two games, taken in turn so the row is mixed. */
-const tapes: Pick[] = cassettes.map((c) => ({ id: `tape:${c.id}`, kind: "tape", title: c.name, detail: `${count(c.tracks.length, "song")} in Music`, open: "music", colours: c.colours }));
-const channels: Pick[] = tv.channels.map((c) => ({ id: `channel:${c.id}`, kind: "channel", title: c.name, detail: `${count(c.programmes.length, "programme")} on TV`, open: "tv" }));
+const tapes: Pick[] = cassettes.map((c) => ({ kind: "tape", id: c.id, title: c.name, detail: `${count(c.tracks.length, "song")}`, colours: c.colours }));
+const channels: Pick[] = tv.channels.map((c) => ({ kind: "channel", id: c.id, title: c.name, detail: `${count(c.programmes.length, "programme")} on TV` }));
 const games: Pick[] = [
-  { id: "game:saanp", kind: "game", title: "Saanp", detail: "Snake game", open: "saanp" },
-  { id: "game:mines", kind: "game", title: "Mines", detail: "Minefield puzzle", open: "mines" },
+  { kind: "game", id: "saanp", title: "Saanp", detail: "Snake game" },
+  { kind: "game", id: "mines", title: "Mines", detail: "Minefield puzzle" },
 ];
 const picks: Pick[] = [];
 for (let i = 0; i < Math.max(tapes.length, channels.length, games.length); i++) for (const list of [tapes, channels, games]) if (list[i]) picks.push(list[i]);
@@ -63,6 +63,11 @@ const home: HomeData = {
     books: BOOKS.length,
   },
   picks: picks.slice(0, 12),
+  names: {
+    songs: Object.fromEntries(cassettes.flatMap((c) => c.tracks.map((t) => [t.id, { title: t.title, tape: c.name, colours: c.colours }]))),
+    programmes: Object.fromEntries(tv.channels.flatMap((c) => c.programmes.map((p) => [p.id, { title: p.title, channel: c.name }]))),
+    books: Object.fromEntries(BOOKS.map((b) => [b.id, { title: b.title }])),
+  },
 };
 
 export default function Home() {

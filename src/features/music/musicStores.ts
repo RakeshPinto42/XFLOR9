@@ -3,6 +3,7 @@
 import { addRecentId, MAX_FAVOURITES, MAX_RECENTS, parseIdList, toggleId } from "@/features/media/library";
 import { STORAGE_KEYS } from "@/lib/storage/local";
 import { createLocalStore } from "@/lib/storage/store";
+import { createRequest } from "@/lib/request";
 import { EMPTY_LIBRARY, parseLibrary, type MusicLibrary } from "./library";
 
 /** Music's remembered data (track ids). All of it stays in this browser. */
@@ -14,3 +15,7 @@ export const musicLibrary = createLocalStore<MusicLibrary>(STORAGE_KEYS.musicLib
 
 export const toggleMusicFavourite = (id: string) => musicFavourites.set((list) => toggleId(list, id));
 export const recordMusicPlay = (id: string) => musicRecents.set((list) => addRecentId(list, id));
+
+/** From elsewhere on the site (the home page): play a whole tape, or one song. Music picks it up when open. */
+export type MusicAsk = { kind: "tape"; id: string } | { kind: "song"; id: string };
+export const musicRequest = createRequest<MusicAsk>();

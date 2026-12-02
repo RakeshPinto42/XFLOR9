@@ -2,6 +2,10 @@
 
 import { useRef } from "react";
 import type { AppId } from "@/features/desktop/apps";
+import { musicRequest } from "@/features/music/musicStores";
+import { tvRequest } from "@/features/tv/tvStores";
+import { CardArt } from "./CardArt";
+import { ContinueRow } from "./ContinueRow";
 import { HeroSet } from "./HeroSet";
 import { HubIcon, type HubIconName } from "./icons";
 import { NowPlayingPanel } from "./NowPlayingPanel";
@@ -11,18 +15,31 @@ import { useNowPlaying } from "./nowPlaying";
 export interface HomeData {
   counts: { tapes: number; songs: number; channels: number; programmes: number; officialChannels: number; books: number };
   picks: Pick[];
+  /** Names for "Pick up where you left off", by catalogue id (history only stores ids). */
+  names: {
+    songs: Record<string, { title: string; tape: string; colours: { shell: string; label: string } }>;
+    programmes: Record<string, { title: string; channel: string }>;
+    books: Record<string, { title: string }>;
+  };
 }
 
-/** Something specific to start with: a tape, a TV channel or a game. */
-export interface Pick {
-  id: string;
-  kind: "tape" | "channel" | "game";
-  title: string;
-  detail: string;
-  open: AppId;
-  /** Tapes carry their own shell and label colours from the catalogue. */
-  colours?: { shell: string; label: string };
+/** Something specific to start with: a tape plays, a channel starts, a game opens. */
+export type Pick =
+  | { kind: "tape"; id: string; title: string; detail: string; colours: { shell: string; label: string } }
+  | { kind: "channel"; id: string; title: string; detail: string }
+  | { kind: "game"; id: "saanp" | "mines"; title: string; detail: string };
+
+function startPick(p: Pick, onOpen: (id: AppId) => void) {
+  if (p.kind === "tape") {
+    musicRequest.send({ kind: "tape", id: p.id });
+    onOpen("music");
+  } else if (p.kind === "channel") {
+    tvRequest.send({ kind: "channel", id: p.id });
+    onOpen("tv");
+  } else onOpen(p.id);
 }
+
+const PICK_LABEL = { tape: "Play tape", channel: "Watch channel", game: "Play" } as const;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -84,6 +101,8 @@ export function HomeView({ data, onOpen, showPlayer }: { data: HomeData; onOpen:
         ))}
       </nav>
 
+      <ContinueRow names={data.names} onOpen={onOpen} />
+
       <div className="home-lower">
         {showPlayer && <NowPlayingPanel variant="card" onOpen={onOpen} />}
         <Picks picks={data.picks} onOpen={onOpen} />
@@ -111,9 +130,9 @@ function Picks({ picks, onOpen }: { picks: Pick[]; onOpen: (id: AppId) => void }
       </div>
       <ul ref={strip} className="picks-strip">
         {picks.map((p) => (
-          <li key={p.id}>
-            <button type="button" className="pick" data-kind={p.kind} onClick={() => onOpen(p.open)}>
-              <PickArt pick={p} />
+          <li key={`${p.kind}:${p.id}`}>
+            <button type="button" className="pick" data-kind={p.kind} aria-label={`${PICK_LABEL[p.kind]}: ${p.title}`} onClick={() => startPick(p, onOpen)}>
+              <CardArt kind={p.kind} id={p.id} colours={p.kind === "tape" ? p.colours : undefined} />
               <span className="pick-title">{p.title}</span>
               <span className="pick-detail">{p.detail}</span>
             </button>
@@ -121,55 +140,5 @@ function Picks({ picks, onOpen }: { picks: Pick[]; onOpen: (id: AppId) => void }
         ))}
       </ul>
     </section>
-  );
-}
-
-function PickArt({ pick }: { pick: Pick }) {
-  if (pick.kind === "tape") {
-    const c = pick.colours ?? { shell: "#2b1240", label: "#ffd23f" };
-    return (
-      <svg viewBox="0 0 120 76" className="pick-art" aria-hidden>
-        <rect x="2" y="2" width="116" height="72" rx="7" fill={c.shell} />
-        <rect x="10" y="9" width="100" height="38" rx="4" fill={c.label} />
-        <rect x="28" y="20" width="64" height="18" rx="9" fill="#1d0c2c" opacity=".85" />
-        <circle cx="42" cy="29" r="6" fill={c.label} />
-        <circle cx="78" cy="29" r="6" fill={c.label} />
-        <path d="M30 74l6-14h48l6 14" fill="#000" opacity=".25" />
-      </svg>
-    );
-  }
-  if (pick.kind === "channel") {
-    return (
-      <svg viewBox="0 0 120 76" className="pick-art" aria-hidden>
-        <rect x="2" y="2" width="116" height="72" rx="12" fill="var(--hub-plum)" />
-        <rect x="10" y="9" width="80" height="58" rx="10" fill="var(--hub-screen)" />
-        <path d="M14 22h72M14 30h72M14 38h72M14 46h72M14 54h72" stroke="#fff" strokeOpacity=".12" strokeWidth="2" />
-        <path d="M34 38l10-14 10 14 8-8 10 8" fill="none" stroke="var(--hub-yellow)" strokeWidth="3" strokeLinejoin="round" />
-        <circle cx="104" cy="24" r="6" fill="var(--hub-orange)" />
-        <circle cx="104" cy="44" r="6" fill="var(--hub-orange)" />
-      </svg>
-    );
-  }
-  return pick.id === "game:saanp" ? (
-    <svg viewBox="0 0 120 76" className="pick-art" aria-hidden>
-      <rect x="2" y="2" width="116" height="72" rx="10" fill="#1f6b3a" />
-      <path d="M18 54h28V30h30v14h22" fill="none" stroke="var(--hub-yellow)" strokeWidth="8" strokeLinejoin="round" />
-      <rect x="94" y="40" width="10" height="8" fill="var(--hub-plum)" />
-      <circle cx="30" cy="22" r="6" fill="var(--hub-orange)" />
-    </svg>
-  ) : (
-    <svg viewBox="0 0 120 76" className="pick-art" aria-hidden>
-      <rect x="2" y="2" width="116" height="72" rx="10" fill="#c9cfe0" />
-      {[0, 1, 2, 3, 4, 5].map((c) =>
-        [0, 1, 2, 3].map((r) => <rect key={`${c}-${r}`} x={12 + c * 16} y={8 + r * 16} width="14" height="14" rx="2" fill={(c + r) % 3 ? "#eef1f8" : "#aab2c8"} />),
-      )}
-      <text x="35" y="35" fontSize="12" fontWeight="800" fill="#1f4fd1" textAnchor="middle">
-        1
-      </text>
-      <text x="67" y="51" fontSize="12" fontWeight="800" fill="#1f7a3a" textAnchor="middle">
-        2
-      </text>
-      <circle cx="83" cy="29" r="5" fill="var(--hub-plum)" />
-    </svg>
   );
 }
