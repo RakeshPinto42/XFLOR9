@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { canPlayAudio } from "./support/media";
 
 /**
- * D2 Radio ("XPLOR9 Tuner"): the station table, playing a station (into the tray), memory presets
+ * D2 Radio ("XPLOR9 Tuner"): the station table, playing a station (into the now-playing bar), memory presets
  * stored and recalled across visits, sorting, browsing languages, favourites, and the knob from the
  * keyboard. The station directory and the streams are stand-ins (no outside sites).
  */
@@ -72,20 +72,19 @@ async function stubRadio(page: Page) {
 }
 
 async function openRadio(page: Page) {
-  await page.addInitScript(() => sessionStorage.setItem("xplor9.session", "in"));
   await page.goto("/?open=radio");
   await expect(page.getByTestId("radio-app")).toBeVisible({ timeout: 30_000 });
 }
 const table = (page: Page) => page.getByRole("region", { name: "Stations" }).getByRole("table");
 
-test("plays a station from the table; the tuner and tray follow; Pause stops it", async ({ page }) => {
+test("plays a station from the table; the tuner and now-playing bar follow; Pause stops it", async ({ page }) => {
   await stubRadio(page);
   await openRadio(page);
   test.skip(!(await canPlayAudio(page)), "this browser build can't play audio (Playwright WebKit on Windows)");
   await expect(table(page).getByRole("row")).toHaveCount(4); // header + 3
   await page.getByRole("button", { name: "Play Bollywood Evergreen" }).click();
   await expect(page.getByRole("region", { name: "Radio tuner" })).toContainText("Bollywood Evergreen");
-  await expect(page.getByTestId("tray-now-playing")).toBeVisible();
+  await expect(page.getByTestId("now-playing")).toBeVisible();
   await expect(page.locator(".rt-lamp")).toHaveAttribute("data-on", "true", { timeout: 15_000 });
   await page.getByRole("button", { name: "Pause Bollywood Evergreen" }).first().click();
   await expect(page.locator(".rt-lamp")).not.toHaveAttribute("data-on", "true");
@@ -106,7 +105,7 @@ test("memory presets store the selected station, recall it, and are remembered",
   // Recalling a preset plays it: that part needs a browser that can play audio.
   if (!(await canPlayAudio(page))) return;
   await presets.getByRole("button", { name: "Preset 1: Carnatic Morning" }).click();
-  await expect(page.getByTestId("tray-now-playing")).toHaveAccessibleName(/Carnatic Morning/);
+  await expect(page.getByTestId("now-playing")).toHaveAccessibleName(/Carnatic Morning/);
   await expect(presets.getByRole("button", { name: "Preset 1: Carnatic Morning" })).toHaveAttribute("data-lit", "true", { timeout: 15_000 });
 });
 

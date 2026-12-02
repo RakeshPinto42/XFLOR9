@@ -11,13 +11,13 @@ const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 export const metadata: Metadata = {
-  title: { default: "XPLOR9: Your childhood. Reconnected.", template: "%s | XPLOR9" },
-  description: "A nostalgic personal computer of radio, television, music, video, games and a reading room, from the years 1990 to 2010.",
+  title: { default: "XPLOR9: the 90s & 2000s entertainment hub", template: "%s | XPLOR9" },
+  description: "The 90s & 2000s entertainment hub: radio, television, film songs, video, arcade games and a reading room.",
 };
 
-export const viewport: Viewport = { themeColor: "#245edb" };
+export const viewport: Viewport = { themeColor: "#ff6b1a" };
 
-// Runs before first paint: pages shown inside a desktop window (the Reading Room) drop their own top bar.
+// Runs before first paint: pages shown inside the hub (the Reading Room) drop their own top bar.
 const embeddedScript = `try{if(window.self!==window.top)document.documentElement.dataset.embedded="true"}catch(e){document.documentElement.dataset.embedded="true"}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

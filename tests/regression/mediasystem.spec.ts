@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 /**
- * P3 One media system: the tray shows and controls whatever plays in any window (TV, Video,
+ * P3 One media system: the now-playing bar shows and controls whatever plays in any section (TV, Video,
  * Music's videos), and videos from Video and TV can be added to saved Music playlists.
  * YouTube and the Internet Archive are replaced by stand-ins; nothing leaves the machine.
  */
@@ -14,8 +14,8 @@ test.beforeEach(({ page }) => {
 test.afterEach(() => expect(errors, "uncaught page errors").toEqual([]));
 
 const win = (page: Page, app: string) => page.locator(`[data-app="${app}"]`);
-const tray = (page: Page) => page.getByTestId("tray-now-playing");
-const trayPanel = (page: Page) => page.getByRole("dialog", { name: /^Now playing:/ });
+/** The now-playing bar under a section (the card on the home page has the same test id). */
+const bar = (page: Page) => page.getByTestId("now-playing");
 
 /** YouTube stand-in: reports ready + playing, and obeys pause/play like the real player. */
 async function stubPlayers(page: Page) {
@@ -35,10 +35,9 @@ async function stubPlayers(page: Page) {
   await page.route("https://archive.org/**", (route) => route.fulfill({ contentType: "text/html", body: "<body>archive stand-in</body>" }));
 }
 
-async function desktop(page: Page, path = "/") {
-  await page.addInitScript(() => sessionStorage.setItem("xplor9.session", "in"));
+async function hub(page: Page, path = "/") {
   await page.goto(path);
-  await expect(page.locator("html[data-desktop-ready]")).toHaveCount(1);
+  await expect(page.locator("html[data-hub-ready]")).toHaveCount(1);
 }
 
 async function playLink(page: Page) {
@@ -48,61 +47,56 @@ async function playLink(page: Page) {
   await expect(video.locator(".mx-nowline")).toContainText("Playing");
 }
 
-async function openFromStart(page: Page, name: RegExp) {
-  await page.getByRole("button", { name: "Start menu" }).click();
-  await page.getByRole("menuitem", { name }).click();
+async function openSection(page: Page, name: string) {
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name }).click();
 }
 
-test("the tray shows a video playing in Video, and pauses, shows and stops it", async ({ page }) => {
+test("the bar shows a video playing in Video, and pauses, opens and stops it", async ({ page }) => {
   await stubPlayers(page);
-  await desktop(page, "/?open=video");
-  await expect(tray(page)).toHaveCount(0); // nothing playing yet
+  await hub(page, "/?open=video");
+  await expect(bar(page)).toHaveCount(0); // nothing playing yet
   await playLink(page);
 
-  await expect(tray(page)).toHaveAttribute("aria-label", "Now playing: Pasted link");
-  await tray(page).click();
-  await expect(trayPanel(page)).toContainText("Playing · YouTube · Video");
-  await trayPanel(page).getByRole("button", { name: "Pause" }).click();
+  await expect(bar(page)).toHaveAttribute("aria-label", "Now playing: Pasted link");
+  await expect(bar(page)).toContainText("Playing");
+  await bar(page).getByRole("button", { name: "Pause playback" }).click();
   await expect(win(page, "video").locator(".mx-nowline")).toContainText("Paused");
-  await expect(trayPanel(page)).toContainText("Paused");
-  await trayPanel(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect(bar(page)).toContainText("Paused");
+  await bar(page).getByRole("button", { name: "Resume playback" }).click();
   await expect(win(page, "video").locator(".mx-nowline")).toContainText("Playing");
 
-  // Show player brings a minimised window back.
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Minimise Video" }).click();
+  // From the home page, the card shows it and takes you back to the player.
+  await openSection(page, "Home");
   await expect(win(page, "video")).toBeHidden();
-  await tray(page).click();
-  await trayPanel(page).getByRole("button", { name: "Show player" }).click();
+  await expect(bar(page)).toHaveAttribute("aria-label", "Now playing: Pasted link");
+  await bar(page).getByRole("button", { name: "Open Video" }).click();
   await expect(win(page, "video")).toBeVisible();
 
-  await tray(page).click();
-  await trayPanel(page).getByRole("button", { name: "Stop" }).click();
+  await bar(page).getByRole("button", { name: "Stop playback" }).click();
   await expect(win(page, "video").getByTestId("embed-player")).toHaveCount(0);
-  await expect(tray(page)).toHaveCount(0);
+  await expect(bar(page)).toHaveCount(0);
 });
 
-test("the tray follows the latest player: TV starting pauses Video and takes over the tray", async ({ page }) => {
+test("the bar follows the latest player: TV starting pauses Video and takes over the bar", async ({ page }) => {
   await stubPlayers(page);
-  await desktop(page, "/?open=video");
+  await hub(page, "/?open=video");
   await playLink(page);
-  await openFromStart(page, /^Television/);
+  await openSection(page, "Television");
   await win(page, "tv").getByRole("tab", { name: /Cartoon Time/ }).click();
   await win(page, "tv").getByRole("tabpanel").getByRole("button", { name: "Watch Ek Anek Aur Ekta" }).click();
 
-  await expect(tray(page)).toHaveAttribute("aria-label", "Now playing: Ek Anek Aur Ekta");
+  await expect(bar(page)).toHaveAttribute("aria-label", "Now playing: Ek Anek Aur Ekta");
   await expect(win(page, "video").locator(".mx-nowline")).toContainText("Paused"); // one sound at a time
-  await tray(page).click();
-  await expect(trayPanel(page)).toContainText("Cartoon Time · Television");
-  await trayPanel(page).getByRole("button", { name: "Stop" }).click();
+  await expect(bar(page)).toContainText("Cartoon Time");
+  await bar(page).getByRole("button", { name: "Stop playback" }).click();
   await expect(win(page, "tv").getByTestId("embed-player")).toHaveCount(0);
-  // The paused video is what's left, so the tray shows it.
-  await expect(tray(page)).toHaveAttribute("aria-label", "Now playing: Pasted link");
+  // The paused video is what's left, so the bar shows it.
+  await expect(bar(page)).toHaveAttribute("aria-label", "Now playing: Pasted link");
 });
 
 test("a video from Video goes into a new Music playlist, and plays from Music", async ({ page }) => {
   await stubPlayers(page);
-  await desktop(page, "/?open=video");
+  await hub(page, "/?open=video");
   await playLink(page);
   const controls = win(page, "video").getByRole("group", { name: "Player controls" });
   await controls.getByRole("button", { name: /\+ Music/ }).click();
@@ -115,7 +109,7 @@ test("a video from Video goes into a new Music playlist, and plays from Music", 
   await page.keyboard.press("Escape");
   await expect(pop).toHaveCount(0);
 
-  await openFromStart(page, /^Music/);
+  await openSection(page, "Music");
   const music = win(page, "music");
   const library = music.getByRole("region", { name: "Media library" });
   await library.getByRole("button", { name: "Road trip (1)" }).click();
@@ -123,21 +117,20 @@ test("a video from Video goes into a new Music playlist, and plays from Music", 
   await expect(library.getByTestId("music-track")).toContainText("Pasted link");
   await library.getByRole("button", { name: "Play all: Road trip" }).click();
   await expect(music.getByRole("region", { name: "Video" }).getByTestId("embed-player")).toBeVisible();
-  await expect(tray(page)).toHaveAttribute("aria-label", "Now playing: Pasted link");
-  await tray(page).click();
-  await expect(trayPanel(page)).toContainText("Music");
+  await expect(bar(page)).toHaveAttribute("aria-label", "Now playing: Pasted link");
+  await expect(bar(page).getByRole("button", { name: "Next song" })).toBeVisible(); // it's Music's playlist now
   await expect(win(page, "video").locator(".mx-nowline")).toContainText("Paused"); // Music took the speakers
 
   // Remembered: after a reload the playlist and the added video are still there.
   await page.reload();
-  await expect(page.locator("html[data-desktop-ready]")).toHaveCount(1);
+  await expect(page.locator("html[data-hub-ready]")).toHaveCount(1);
   await win(page, "music").getByRole("button", { name: "From Video and TV (1)" }).click();
   await expect(win(page, "music").getByTestId("music-track")).toContainText("Pasted link");
 });
 
 test("TV: a single YouTube programme can be added; a YouTube series can't", async ({ page }) => {
   await stubPlayers(page);
-  await desktop(page, "/?open=tv");
+  await hub(page, "/?open=tv");
   const tv = win(page, "tv");
   await tv.getByRole("tab", { name: /Story Hour/ }).click();
   await tv.getByRole("tabpanel").getByRole("button", { name: "Watch Godaan" }).click();
@@ -155,7 +148,7 @@ test("TV: a single YouTube programme can be added; a YouTube series can't", asyn
 
 test("Music: save the playlist under a name, replace it, remove a song, rename it, delete it", async ({ page }) => {
   await stubPlayers(page);
-  await desktop(page, "/?open=music");
+  await hub(page, "/?open=music");
   const music = win(page, "music");
   const library = music.getByRole("region", { name: "Media library" });
   const panel = music.getByRole("region", { name: "Playlist" });

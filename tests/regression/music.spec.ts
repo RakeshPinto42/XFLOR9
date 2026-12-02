@@ -62,7 +62,6 @@ async function stubProviders(page: Page, recordSeconds = 1.5) {
 }
 
 async function openMusic(page: Page) {
-  await page.addInitScript(() => sessionStorage.setItem("xplor9.session", "in"));
   await page.goto("/?open=music");
   await expect(page.getByTestId("music-player")).toBeVisible({ timeout: 30_000 });
 }
@@ -81,12 +80,12 @@ test("a record tape plays through the shared player, shows its time, and moves t
   // It reaches the second song by itself when the first ends.
   await expect(playlist(page).getByRole("option").nth(1)).toHaveAttribute("aria-current", "true", { timeout: 15_000 });
   expect(audio.length).toBeGreaterThanOrEqual(2);
-  // The tray shows the shared player's record.
-  await expect(page.getByTestId("tray-now-playing")).toBeVisible();
+  // The now-playing bar shows the shared player's record.
+  await expect(page.getByTestId("now-playing")).toBeVisible();
   // V stops (classic key), Z/B step.
   await page.getByRole("button", { name: "Previous (Z)" }).focus();
   await page.keyboard.press("v");
-  await expect(page.getByTestId("tray-now-playing")).toHaveCount(0);
+  await expect(page.getByTestId("now-playing")).toHaveCount(0);
 });
 
 test("the playlist can be built, reordered, trimmed and is remembered", async ({ page }) => {

@@ -51,7 +51,7 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  // The modules now open as windows on the desktop; old addresses open the right window.
+  // Old section addresses open that section in the hub.
   async redirects() {
     return ["radio", "tv", "music", "games", "video"].map((app) => ({ source: `/${app}`, destination: `/?open=${app}`, permanent: false }));
   },

@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * Sound on the desktop: nothing plays (no audio context) before the visitor's first click, the
- * welcome-screen click starts it, the tray volume and mute are remembered, and the radio follows
- * the overall volume (master × music) without changing its own setting.
+ * Sound in the hub: nothing plays (no audio context) before the visitor's first click, which starts
+ * it; volume and mute are remembered; and the radio follows the overall volume (master × music)
+ * without changing its own setting.
  */
 
 const errors: string[] = [];
@@ -46,43 +46,35 @@ const audio = (page: Page) =>
   });
 const hasWebAudio = (page: Page) => page.evaluate(() => "AudioContext" in window || "webkitAudioContext" in window);
 
-test("silent until the first click; the welcome screen's click starts sound", async ({ page }) => {
+test("silent until the first click; the first click starts sound", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("boot")).toBeVisible();
+  await expect(page.locator("html[data-hub-ready]")).toHaveCount(1);
   await page.waitForTimeout(500);
   expect((await audio(page)).contexts).toBe(0);
-  await page.keyboard.press("Enter"); // skips the start-up
-  await page.getByRole("button", { name: "Guest" }).click();
-  await expect(page.getByRole("toolbar", { name: "Taskbar" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Games" }).click();
   test.skip(!(await hasWebAudio(page)), "no Web Audio in this browser");
   await expect.poll(async () => (await audio(page)).states.at(-1)).toBe("running");
 });
 
-test("muted: the welcome click makes no sound at all", async ({ page }) => {
+test("muted: a click makes no sound at all", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("xplor9.sound.prefs", JSON.stringify({ soundOn: false })));
   await page.goto("/");
-  await expect(page.getByTestId("boot")).toBeVisible();
-  await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Guest" }).click();
-  await expect(page.getByRole("toolbar", { name: "Taskbar" })).toBeVisible();
+  await expect(page.locator("html[data-hub-ready]")).toHaveCount(1);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Games" }).click();
   await page.waitForTimeout(500);
   expect((await audio(page)).contexts).toBe(0);
 });
 
-test("tray volume: slider and mute are remembered, and Escape closes the panel", async ({ page }) => {
-  await page.goto("/?open=notepad");
-  const tray = page.getByTestId("tray-volume");
-  await tray.click();
-  const panel = page.getByRole("dialog", { name: /Volume/ });
-  await panel.getByRole("slider", { name: "Volume" }).fill("40");
-  await panel.getByRole("checkbox", { name: "Mute" }).check();
-  await expect(tray).toHaveAccessibleName("Volume (muted)");
-  await page.keyboard.press("Escape");
-  await expect(panel).toHaveCount(0);
+test("the player's volume and mute are remembered", async ({ page }) => {
+  await page.goto("/?open=control");
+  const sound = page.locator("[data-app=\"control\"]");
+  await sound.getByRole("slider", { name: "Volume" }).fill("40");
+  await sound.getByRole("checkbox", { name: "Mute" }).check();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("xplor9.sound.prefs")!));
   expect(saved).toMatchObject({ master: 0.4, soundOn: false });
   await page.reload();
-  await expect(page.getByTestId("tray-volume")).toHaveAccessibleName("Volume (muted)");
+  await expect(page.locator("[data-app=\"control\"]").getByRole("checkbox", { name: "Mute" })).toBeChecked();
+  await expect(page.locator("[data-app=\"control\"]").getByRole("slider", { name: "Volume" })).toHaveValue("40");
 });
 
 test("the radio follows overall × music volume without changing its own setting", async ({ page }) => {

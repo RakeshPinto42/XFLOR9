@@ -22,8 +22,8 @@ const K = STORAGE_KEYS;
 export const DATA_APPS: readonly DataApp[] = [
   {
     id: "desktop",
-    name: "Desktop and sound",
-    holds: "wallpaper, colours, your name, window positions, volume and sound settings",
+    name: "Settings and sound",
+    holds: "volume and sound settings, and personal settings kept from the earlier desktop",
     keys: [K.desktopPrefs, K.desktopGeometry, K.soundPrefs, K.playbackPrefs, K.introSeen, K.stageQuality],
   },
   { id: "radio", name: "Radio", holds: "favourite stations, presets, recently played and filters", keys: [K.radioFavourites, K.radioRecents, K.radioPrefs, K.radioPresets] },

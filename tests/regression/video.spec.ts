@@ -43,7 +43,6 @@ async function stubYouTube(page: Page) {
 }
 
 async function openVideo(page: Page) {
-  await page.addInitScript(() => sessionStorage.setItem("xplor9.session", "in"));
   await page.goto("/?open=video");
   await expect(page.getByTestId("video-app")).toBeVisible({ timeout: 30_000 });
 }

@@ -87,15 +87,16 @@ test("Mines: first square is safe, flags work by right-click and keyboard, a min
   await expect(board.getByRole("button", { name: /: closed$/ })).toHaveCount(81);
 });
 
-test("Mines: levels from the Game menu change the field and fit the window; the level is remembered", async ({ page }) => {
+test("Mines: levels from the Game menu change the field and the frame grows to fit; the level is remembered", async ({ page }) => {
   await launch(page, "Mines");
   const game = win(page, "mines");
-  const before = (await game.boundingBox())!;
+  const frame = game.locator(".stage-body");
+  const before = (await frame.boundingBox())!;
   await game.getByRole("menuitem", { name: "Game" }).click();
   await game.getByRole("menuitemradio", { name: "Intermediate" }).click();
   await expect(game.getByTestId("mines-board").getByRole("button")).toHaveCount(256);
   await expect(game.getByRole("img", { name: "Mines left 40" })).toBeVisible();
-  const after = (await game.boundingBox())!;
+  const after = (await frame.boundingBox())!;
   expect(after.width).toBeGreaterThan(before.width);
   await expect(game.getByText("Intermediate · Best –")).toBeVisible();
   await launch(page, "Mines");
