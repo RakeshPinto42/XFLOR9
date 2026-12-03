@@ -2,7 +2,7 @@
  * Little illustrations for home-page cards, drawn for XPLOR9: a tape in its catalogue colours, a TV
  * set, a radio, a book, or one of the two games. Decorative: every card names its item in text.
  */
-export type CardKind = "tape" | "channel" | "game" | "station" | "book";
+export type CardKind = "tape" | "channel" | "game" | "station" | "book" | "video";
 
 export function CardArt({ kind, id, colours }: { kind: CardKind; id?: string; colours?: { shell: string; label: string } }) {
   if (kind === "tape") {
@@ -40,6 +40,16 @@ export function CardArt({ kind, id, colours }: { kind: CardKind; id?: string; co
         <circle cx="92" cy="38" r="16" fill="var(--hub-plum)" />
         <circle cx="92" cy="38" r="6" fill="var(--hub-yellow)" />
         <path d="M12 46h56M12 54h56M12 62h40" stroke="var(--hub-plum)" strokeWidth="3" strokeLinecap="round" opacity=".5" />
+      </svg>
+    );
+  }
+  if (kind === "video") {
+    return (
+      <svg viewBox="0 0 120 76" className="pick-art" aria-hidden>
+        <rect x="2" y="2" width="116" height="72" rx="12" fill="var(--hub-screen)" />
+        <path d="M50 24v28l24-14z" fill="var(--hub-yellow)" />
+        <rect x="12" y="62" width="96" height="5" rx="2.5" fill="#fff" opacity=".2" />
+        <rect x="12" y="62" width="44" height="5" rx="2.5" fill="var(--hub-orange)" />
       </svg>
     );
   }

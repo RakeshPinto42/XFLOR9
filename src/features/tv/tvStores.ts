@@ -3,6 +3,7 @@
 import { addRecentId, MAX_FAVOURITES, MAX_RECENTS, parseIdList, toggleId } from "@/features/media/library";
 import { STORAGE_KEYS } from "@/lib/storage/local";
 import { createLocalStore } from "@/lib/storage/store";
+import { createResumeStore } from "@/features/media/resumeStore";
 import { createRequest } from "@/lib/request";
 
 /** TV's remembered data (programme ids). All of it stays in this browser. */
@@ -15,3 +16,6 @@ export const recordTvWatch = (id: string) => tvRecents.set((list) => addRecentId
 /** From elsewhere on the site (the home page): watch a channel from its first programme, or one programme. */
 export type TvAsk = { kind: "channel"; id: string } | { kind: "programme"; id: string };
 export const tvRequest = createRequest<TvAsk>();
+
+/** Where each long programme was stopped (pick up where you left off). */
+export const tvResume = createResumeStore(STORAGE_KEYS.tvResume);

@@ -13,7 +13,9 @@ import { useMediaSession } from "@/lib/playback/mediaFocus";
 import { useRequest } from "@/lib/request";
 import { useLocalStore } from "@/lib/storage/store";
 import { WATCH_ACCESS, type Programme, type TvCatalogue, type TvChannel } from "./catalogue";
-import { recordTvWatch, toggleTvFavourite, tvFavourites, tvRecents, tvRequest } from "./tvStores";
+import { clockTime, resumeFrom, resumeKey } from "@/features/media/resume";
+import { useRecordPosition } from "@/features/media/resumeStore";
+import { recordTvWatch, toggleTvFavourite, tvFavourites, tvRecents, tvRequest, tvResume } from "./tvStores";
 
 /**
  * Television (D2): the family set as a desktop media player. A channel selector (numbered, like
@@ -31,6 +33,8 @@ interface Now {
   status: Status;
   /** Bumped by "Try again" so the player reloads. */
   attempt: number;
+  /** Where it picked up (null: from the beginning). */
+  resume: { at: number; index: number | null } | null;
 }
 type Pane = "guide" | "where";
 
@@ -55,10 +59,11 @@ export function TvExperience({ catalogue, uploaders }: { catalogue: TvCatalogue;
   const watch = useCallback((channel: TvChannel, programme: Programme) => {
     setTime(null);
     if (!navigator.onLine) {
-      setNow({ channel, programme, status: "offline", attempt: 0 });
+      setNow({ channel, programme, status: "offline", attempt: 0, resume: null });
       return;
     }
-    setNow((prev) => ({ channel, programme, status: "loading", attempt: (prev?.attempt ?? 0) + 1 }));
+    const resume = resumeFrom(tvResume.get(), resumeKey(programme.source));
+    setNow((prev) => ({ channel, programme, status: "loading", attempt: (prev?.attempt ?? 0) + 1, resume }));
     setChannelId(channel.id);
     setAnnounce(`Now on ${channel.name}: ${programme.title}.`);
     recordTvWatch(programme.id);
@@ -143,6 +148,20 @@ export function TvExperience({ catalogue, uploaders }: { catalogue: TvCatalogue;
     () => (archive ? switchOff() : player.current?.pause()),
   );
 
+  // Pick up where you left off: remember where a long YouTube programme got to.
+  const nowKey = now ? resumeKey(now.programme.source) : null;
+  useRecordPosition(tvResume, now && nowKey ? { key: nowKey, ref: now.programme.id, title: now.programme.title, by: now.channel.name } : null, time);
+  const startOver = () => {
+    tvResume.set((list) => list.filter((p) => p.key !== nowKey));
+    setTime(null);
+    setNow((n) => n && { ...n, status: "loading", attempt: n.attempt + 1, resume: null });
+  };
+  const points = useLocalStore(tvResume);
+  const continueItems = points.flatMap((p) => {
+    const at = byId.get(p.ref);
+    return at && at.programme.id !== now?.programme.id ? [{ ...at, note: p.index !== null ? `Episode ${p.index + 1}, ${clockTime(p.at)}` : clockTime(p.at) }] : [];
+  });
+
   const channel = catalogue.channels.find((c) => c.id === channelId) ?? catalogue.channels[0];
   const favouriteItems = favourites.map((id) => byId.get(id)).filter((x) => x !== undefined);
   const recentItems = recents.map((id) => byId.get(id)).filter((x) => x !== undefined);
@@ -199,6 +218,7 @@ export function TvExperience({ catalogue, uploaders }: { catalogue: TvCatalogue;
             </button>
           ))}
         </div>
+        {continueItems.length > 0 && <SideList title="Continue watching" items={continueItems.slice(0, 6)} onWatch={watch} empty="" />}
         <SideList title="Favourites" items={favouriteItems} onWatch={watch} empty="Press the heart next to a programme to keep it here." />
         <SideList title="Recently watched" items={recentItems.slice(0, 8)} onWatch={watch} empty="Programmes you watch appear here." />
         <div className="mx-side-section">
@@ -221,6 +241,7 @@ export function TvExperience({ catalogue, uploaders }: { catalogue: TvCatalogue;
                   title={`${now.programme.title} (${PROVIDER_NAMES[now.programme.source.provider]} player)`}
                   onEvent={onPlayerEvent}
                   onTime={setTime}
+                  start={now.resume}
                   className="h-full w-full border-0"
                 />
               ) : (
@@ -241,6 +262,15 @@ export function TvExperience({ catalogue, uploaders }: { catalogue: TvCatalogue;
                 <span>
                   {now.channel.name} · {meta(now.programme)}
                 </span>
+                {now.resume && (
+                  <span className="mx-resumed">
+                    Picked up at {now.resume.index !== null ? `episode ${now.resume.index + 1}, ` : ""}
+                    {clockTime(now.resume.at)}.{" "}
+                    <button type="button" className="mx-link" onClick={startOver}>
+                      Start over
+                    </button>
+                  </span>
+                )}
               </p>
             )}
             {problem && <p className="mx-problem">{problem}</p>}
@@ -319,7 +349,18 @@ export function TvExperience({ catalogue, uploaders }: { catalogue: TvCatalogue;
   );
 }
 
-function SideList({ title, items, onWatch, empty }: { title: string; items: { channel: TvChannel; programme: Programme }[]; onWatch: (c: TvChannel, p: Programme) => void; empty: string }) {
+function SideList({
+  title,
+  items,
+  onWatch,
+  empty,
+}: {
+  title: string;
+  /** `note`: a short line under the title, e.g. where it was stopped. */
+  items: { channel: TvChannel; programme: Programme; note?: string }[];
+  onWatch: (c: TvChannel, p: Programme) => void;
+  empty: string;
+}) {
   return (
     <section className="mx-side-section" aria-label={title}>
       <h2 className="xp-sidebar-heading !px-2">{title}</h2>
@@ -327,10 +368,11 @@ function SideList({ title, items, onWatch, empty }: { title: string; items: { ch
         <p className="mx-mini-empty">{empty}</p>
       ) : (
         <ul className="mx-mini-list">
-          {items.map(({ channel, programme }) => (
+          {items.map(({ channel, programme, note }) => (
             <li key={programme.id}>
               <button type="button" onClick={() => onWatch(channel, programme)} title={`${programme.title} (${channel.name})`}>
                 {programme.title}
+                {note && <span className="mx-mini-note">{note}</span>}
               </button>
             </li>
           ))}

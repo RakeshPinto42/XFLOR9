@@ -129,6 +129,8 @@ test("the tuning knob works from the keyboard and moves the dial", async ({ page
   await stubRadio(page);
   await openRadio(page);
   const knob = page.getByRole("slider", { name: "Tuning knob" });
+  // Wait for the stations: until they arrive the knob is disabled and ignores keys (as it should).
+  await expect(knob).toHaveAttribute("aria-valuetext", "Station 1 of 3: Akashvani Classics");
   await knob.focus();
   await page.keyboard.press("End");
   await expect(knob).toHaveAttribute("aria-valuetext", "Station 3 of 3: Carnatic Morning");

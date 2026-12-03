@@ -146,13 +146,16 @@ export function checkRights(r: MediaRights, source: MediaSource, official: Reado
  * The embed address for a source. YouTube uses its reduced-cookie domain; the JS API is enabled
  * so the page learns when a video ends or can't play. `origin` must be this site's origin.
  */
-export function embedUrl(source: MediaSource, origin: string, options: { autoplay: boolean }): string {
+export function embedUrl(source: MediaSource, origin: string, options: { autoplay: boolean; start?: number }): string {
   const auto = options.autoplay ? "1" : "0";
   switch (source.provider) {
     case "youtube":
     case "youtube-playlist": {
       const q = new URLSearchParams({ enablejsapi: "1", origin, rel: "0", playsinline: "1", autoplay: auto });
       if (source.provider === "youtube-playlist") q.set("list", source.playlistId);
+      // Pick up where you left off. "start" is documented for single videos only; a series is
+      // moved to its episode and time through the player's own commands instead (EmbedPlayer).
+      if (source.provider === "youtube" && options.start && options.start > 0) q.set("start", String(Math.floor(options.start)));
       const path = source.provider === "youtube" ? source.videoId : "videoseries";
       return `https://www.youtube-nocookie.com/embed/${path}?${q}`;
     }

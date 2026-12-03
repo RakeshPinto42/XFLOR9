@@ -7,7 +7,9 @@ import { playStation, stationPlayability } from "@/features/radio/playback";
 import { recents as radioRecents } from "@/features/radio/radioStores";
 import { readingRequest } from "@/features/reading/readingRequest";
 import { inProgress, listProgress } from "@/features/reading/storage/readingDb";
-import { tvRecents, tvRequest } from "@/features/tv/tvStores";
+import { clockTime } from "@/features/media/resume";
+import { tvRecents, tvRequest, tvResume } from "@/features/tv/tvStores";
+import { videoRequest, videoResume } from "@/features/video/videoStores";
 import { useLocalStore } from "@/lib/storage/store";
 import { CardArt, type CardKind } from "./CardArt";
 import type { HomeData } from "./HomeView";
@@ -34,6 +36,8 @@ export function ContinueRow({ names, onOpen }: { names: HomeData["names"]; onOpe
   const lastStation = useLocalStore(radioRecents)[0]?.station;
   const lastSong = useLocalStore(musicRecents).find((id) => names.songs[id]);
   const lastProgramme = useLocalStore(tvRecents).find((id) => names.programmes[id]);
+  const tvPoints = useLocalStore(tvResume);
+  const lastVideo = useLocalStore(videoResume)[0];
   const [book, setBook] = useState<{ id: string; percent: number } | null>(null);
 
   // Reading progress lives in the browser's database; if it can't be read, the book just isn't offered.
@@ -83,15 +87,31 @@ export function ContinueRow({ names, onOpen }: { names: HomeData["names"]; onOpe
   }
   if (lastProgramme) {
     const p = names.programmes[lastProgramme];
+    const stopped = tvPoints.find((x) => x.ref === lastProgramme);
     items.push({
       key: `programme:${lastProgramme}`,
       kind: "channel",
       title: p.title,
-      detail: `On ${p.channel}`,
+      detail: stopped ? `On ${p.channel}, from ${clockTime(stopped.at)}` : `On ${p.channel}`,
       label: `Watch ${p.title}`,
       go: () => {
         tvRequest.send({ kind: "programme", id: lastProgramme });
         onOpen("tv");
+      },
+    });
+  }
+  if (lastVideo) {
+    const [kind, id] = lastVideo.key.split(":");
+    const source = kind === "yt" ? ({ provider: "youtube", videoId: id } as const) : ({ provider: "youtube-playlist", playlistId: id } as const);
+    items.push({
+      key: `video:${lastVideo.key}`,
+      kind: "video",
+      title: lastVideo.title,
+      detail: `Video, from ${clockTime(lastVideo.at)}`,
+      label: `Continue watching ${lastVideo.title}`,
+      go: () => {
+        videoRequest.send({ kind: "play", video: { key: lastVideo.ref, title: lastVideo.title, by: lastVideo.by, source } });
+        onOpen("video");
       },
     });
   }

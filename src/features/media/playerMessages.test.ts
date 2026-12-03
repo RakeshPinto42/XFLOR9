@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readPlayerMessage } from "./playerMessages";
+import { embedUrl } from "./catalogue";
+import { readPlayerMessage, readPlayerTime } from "./playerMessages";
 
 describe("YouTube player messages", () => {
   it("reads ready, state changes (both forms) and errors", () => {
@@ -30,5 +31,30 @@ describe("player position reports", () => {
     expect(readPlayerTime({ event: "infoDelivery", info: { currentTime: -1, duration: Number.NaN } })).toBeNull();
     expect(readPlayerTime({ event: "infoDelivery", info: { currentTime: "5" } })).toBeNull();
     expect(readPlayerTime("not json")).toBeNull();
+  });
+});
+
+describe("readPlayerTime", () => {
+  it("reads the position, the length and, in a series, the episode", () => {
+    expect(readPlayerTime(JSON.stringify({ event: "infoDelivery", info: { currentTime: 12.5, duration: 1800, playlistIndex: 3 } }))).toEqual({ current: 12.5, duration: 1800, index: 3 });
+  });
+  it("ignores an episode number that isn't a whole, sensible number", () => {
+    expect(readPlayerTime(JSON.stringify({ event: "infoDelivery", info: { currentTime: 5, playlistIndex: 1.5 } }))).toEqual({ current: 5 });
+    expect(readPlayerTime(JSON.stringify({ event: "infoDelivery", info: { playlistIndex: -1 } }))).toBeNull();
+  });
+});
+
+describe("embedUrl start time", () => {
+  const origin = "https://xplor9.test";
+  it("starts a single video at the saved second", () => {
+    expect(new URL(embedUrl({ provider: "youtube", videoId: "abc" }, origin, { autoplay: true, start: 597.8 })).searchParams.get("start")).toBe("597");
+  });
+  it("leaves a series to the player's own commands (start is documented for single videos only)", () => {
+    const url = new URL(embedUrl({ provider: "youtube-playlist", playlistId: "PL1" }, origin, { autoplay: true, start: 597 }));
+    expect(url.searchParams.get("start")).toBeNull();
+    expect(url.searchParams.get("list")).toBe("PL1");
+  });
+  it("adds nothing when starting from the beginning", () => {
+    expect(new URL(embedUrl({ provider: "youtube", videoId: "abc" }, origin, { autoplay: true })).searchParams.has("start")).toBe(false);
   });
 });

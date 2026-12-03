@@ -24,6 +24,7 @@ export const STORAGE_KEYS = {
   musicLibrary: `${PREFIX}music.library`,
   tvFavourites: `${PREFIX}tv.favourites`,
   tvRecents: `${PREFIX}tv.recents`,
+  tvResume: `${PREFIX}tv.resume`,
   gamesBest: `${PREFIX}games.best`,
   arcadePrefs: `${PREFIX}games.prefs`,
   desktopPrefs: `${PREFIX}desktop.prefs`,
@@ -31,6 +32,7 @@ export const STORAGE_KEYS = {
   notepad: `${PREFIX}notepad`,
   videoHistory: `${PREFIX}video.history`,
   videoFavourites: `${PREFIX}video.favourites`,
+  videoResume: `${PREFIX}video.resume`,
 } as const;
 
 export function readJson<T>(key: string, fallback: T): T {

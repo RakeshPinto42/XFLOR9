@@ -13,7 +13,9 @@ import { useMediaSession } from "@/lib/playback/mediaFocus";
 import { useRequest } from "@/lib/request";
 import { useLocalStore } from "@/lib/storage/store";
 import { SEARCH_ERROR_MESSAGES, looksLikeLink, parseSearchQuery, type SearchErrorCode, type SearchPage, type SearchResult } from "./search";
-import { favouriteVideos, videoHistory as history, videoRequest } from "./videoStores";
+import { clockTime, resumeFrom, resumeKey, type ResumePoint } from "@/features/media/resume";
+import { useRecordPosition } from "@/features/media/resumeStore";
+import { favouriteVideos, videoHistory as history, videoRequest, videoResume } from "./videoStores";
 import { parseYouTubeLink, rememberVideo, toggleSavedVideo, uploadsPlaylist, videoKey, type SavedVideo } from "./youtubeLink";
 
 /**
@@ -42,7 +44,7 @@ export interface FeaturedVideo {
 }
 
 type YtSource = SavedVideo["source"];
-type Shelf = "search" | "featured" | "channels" | "history" | "favourites";
+type Shelf = "search" | "continue" | "featured" | "channels" | "history" | "favourites";
 type SearchState =
   | { status: "idle" }
   | { status: "loading"; q: string }
@@ -52,7 +54,17 @@ interface Now {
   video: SavedVideo;
   status: EmbedStatus;
   attempt: number;
+  /** Where it picked up (null: from the beginning). */
+  resume: { at: number; index: number | null } | null;
 }
+
+/** The video a saved position belongs to (its key says which video or series it was). */
+function pointVideo(p: ResumePoint): SavedVideo | null {
+  const [kind, id] = p.key.split(":");
+  const source: YtSource | null = kind === "yt" ? { provider: "youtube", videoId: id } : kind === "ytlist" ? { provider: "youtube-playlist", playlistId: id } : null;
+  return source ? { key: p.ref, title: p.title, by: p.by, source } : null;
+}
+const pointNote = (p: ResumePoint) => (p.index !== null ? `Episode ${p.index + 1}, stopped at ${clockTime(p.at)}` : `Stopped at ${clockTime(p.at)}`);
 
 const isYt = (s: MediaSource): s is YtSource => s.provider === "youtube" || s.provider === "youtube-playlist";
 
@@ -72,7 +84,8 @@ export function VideoApp({ channels, featured }: { channels: VideoChannel[]; fea
 
   const play = useCallback((video: SavedVideo) => {
     setTime(null);
-    setNow((prev) => ({ video, status: "loading", attempt: (prev?.attempt ?? 0) + 1 }));
+    const resume = resumeFrom(videoResume.get(), resumeKey(video.source));
+    setNow((prev) => ({ video, status: "loading", attempt: (prev?.attempt ?? 0) + 1, resume }));
     history.set((h) => rememberVideo(h, video));
     revealPlayer(screen.current);
   }, []);
@@ -160,8 +173,25 @@ export function VideoApp({ channels, featured }: { channels: VideoChannel[]; fea
     play({ key: videoKey(r.source), title: "Pasted link", by: "YouTube", source: r.source });
   };
 
+  // Pick up where you left off: remember where a long video got to.
+  const nowKey = now ? resumeKey(now.video.source) : null;
+  useRecordPosition(videoResume, now && nowKey ? { key: nowKey, ref: now.video.key, title: now.video.title, by: now.video.by } : null, time);
+  const startOver = () => {
+    videoResume.set((list) => list.filter((p) => p.key !== nowKey));
+    setTime(null);
+    setNow((n) => n && { ...n, status: "loading", attempt: n.attempt + 1, resume: null });
+  };
+  const points = useLocalStore(videoResume);
+  // The Continue watching shelf goes away once everything on it is finished.
+  if (shelf === "continue" && points.length === 0) setShelf("featured");
+
   const rows: { video: SavedVideo; meta: string; thumbnail?: string | null }[] =
-    shelf === "search"
+    shelf === "continue"
+      ? points.flatMap((p) => {
+          const video = pointVideo(p);
+          return video ? [{ video, meta: [p.by, pointNote(p)].filter(Boolean).join(" · ") }] : [];
+        })
+      : shelf === "search"
       ? search.status === "ready"
         ? search.results.map((r) => ({
             video: { key: r.videoId, title: r.title, by: r.channelTitle, source: { provider: "youtube", videoId: r.videoId } },
@@ -180,12 +210,13 @@ export function VideoApp({ channels, featured }: { channels: VideoChannel[]; fea
 
   const SHELVES: { id: Shelf; label: string; sub: string }[] = [
     { id: "search", label: "Search", sub: search.status === "idle" ? "Type in the address bar" : `“${search.q}”` },
+    ...(points.length ? [{ id: "continue" as const, label: "Continue watching", sub: `${points.length} part-watched` }] : []),
     { id: "featured", label: "Featured", sub: "From the TV and Music collections" },
     { id: "channels", label: "Official channels", sub: "Verified rights holders" },
     { id: "history", label: "History", sub: `${seen.length} watched` },
     { id: "favourites", label: "Favourites", sub: `${favs.length} saved` },
   ];
-  const heading = SHELVES.find((s) => s.id === shelf)!;
+  const heading = SHELVES.find((s) => s.id === shelf) ?? SHELVES[1];
   const fav = !!now && favs.some((f) => f.key === now.video.key);
 
   return (
@@ -242,6 +273,7 @@ export function VideoApp({ channels, featured }: { channels: VideoChannel[]; fea
                   title={`${now.video.title} (YouTube player)`}
                   onEvent={onEvent}
                   onTime={setTime}
+                  start={now.resume}
                   className="h-full w-full border-0"
                 />
               ) : (
@@ -260,6 +292,15 @@ export function VideoApp({ channels, featured }: { channels: VideoChannel[]; fea
                   {now.video.by} · {statusLabel(now.status)}
                   {now.status === "unavailable" ? " (its owner may not allow embedding)" : ""}
                 </span>
+                {now.resume && (
+                  <span className="mx-resumed">
+                    Picked up at {now.resume.index !== null ? `episode ${now.resume.index + 1}, ` : ""}
+                    {clockTime(now.resume.at)}.{" "}
+                    <button type="button" className="mx-link" onClick={startOver}>
+                      Start over
+                    </button>
+                  </span>
+                )}
               </p>
             )}
             <MediaTransport
