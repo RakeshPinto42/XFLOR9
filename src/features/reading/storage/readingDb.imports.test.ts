@@ -75,6 +75,15 @@ describe("imported files", () => {
     expect(await saveProgress({ bookKey: importKey(rec.id), cfi: "pdf:page=0", ...base })).toBe(false);
   });
 
+  it("bookmarks PDF pages only for imported books", async () => {
+    const rec = await addImport(file("%PDF-1.7"), "a.pdf", "pdf");
+    const mark = { chapter: "Page 7", excerpt: "", fraction: 0.2 };
+    expect(await addBookmark({ bookKey: importKey(rec.id), cfi: "pdf:page=7", ...mark })).not.toBeNull();
+    expect((await listBookmarks(importKey(rec.id))).map((b) => b.cfi)).toEqual(["pdf:page=7"]);
+    expect(await addBookmark({ bookKey: "cat:x", cfi: "pdf:page=7", ...mark })).toBeNull();
+    expect(await addBookmark({ bookKey: importKey(rec.id), cfi: "pdf:page=0", ...mark })).toBeNull();
+  });
+
   it("delete removes the file and everything saved about it, and nothing else", async () => {
     const a = await addImport(file(), "a.epub", "epub");
     const b = await addImport(file(), "b.epub", "epub");

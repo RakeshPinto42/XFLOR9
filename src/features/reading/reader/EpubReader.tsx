@@ -442,7 +442,7 @@ export function EpubReader({ book }: { book: ReaderBook }) {
           <div className="min-h-0 flex-1">
             {status.kind === "ready" && (
               <SearchPanel
-                controller={engine}
+                source={engine}
                 colors={theme}
                 onPick={(cfi) => {
                   searchRef.current?.close();

@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import type { SearchEvent } from "@/features/reading/reader/epubEngine";
 import type { ReaderSettings } from "@/features/reading/reader/settings";
 import { EPUB_LIMITS, PDF_LIMITS, type ImportErrorCode } from "./limits";
 import { readerOriginFor } from "./origins";
-import { PROTOCOL, isFrom, newRequestId, parseReaderMessage, type ImportFormat } from "./protocol";
+import { PROTOCOL, isFrom, newRequestId, parseReaderMessage, type ImportFormat, type ReaderToHost } from "./protocol";
 
 export interface BridgeState {
   status: "disabled" | "loading" | "opening" | "ready" | "error";
@@ -20,7 +21,15 @@ export interface ReaderBridge {
   readerOrigin: string | null;
   state: BridgeState;
   nav: (action: "next" | "prev") => void;
+  /** Go to a bookmark or search result (checked again inside the reader). */
+  goTo: (position: string) => void;
+  /** Search the open book; stop iterating to cancel. Same events as the catalogue reader's search. */
+  search: (query: string) => AsyncGenerator<SearchEvent>;
+  /** Stop the latest search and remove its highlights from the page. */
+  clearSearch: () => void;
 }
+
+type SearchMessage = Extract<ReaderToHost, { type: "search-progress" | "search-results" | "search-done" }>;
 
 /**
  * Main-origin side of imported-file reading. Embeds the isolated reader (a different origin),
@@ -49,6 +58,9 @@ export function useReaderBridge(opts: {
   });
   const requestId = useRef<string | null>(null);
   const sentSettings = useRef<string | null>(null);
+  /** Running searches, by id: each receives its own results. */
+  const searches = useRef(new Map<string, (msg: SearchMessage) => void>());
+  const lastSearchId = useRef<string | null>(null);
   // Latest values for the one-time "open" message without re-running the listener effect.
   const latest = useRef({ position, settings });
   useEffect(() => {
@@ -80,6 +92,7 @@ export function useReaderBridge(opts: {
         return;
       }
       if (msg.requestId !== requestId.current) return;
+      if (msg.type === "search-progress" || msg.type === "search-results" || msg.type === "search-done") return searches.current.get(msg.searchId)?.(msg);
       if (msg.type === "opened") update({ status: "ready", title: msg.title });
       else if (msg.type === "relocated") update({ fraction: msg.fraction, chapter: msg.chapter, position: msg.position });
       else if (msg.type === "error") update({ status: "error", error: msg.code });
@@ -109,7 +122,63 @@ export function useReaderBridge(opts: {
     [readerOrigin],
   );
 
-  return { frameRef, readerOrigin, state, nav };
+  const post = useCallback(
+    (msg: Record<string, unknown>) => {
+      if (readerOrigin && requestId.current) frameRef.current?.contentWindow?.postMessage({ protocol: PROTOCOL, requestId: requestId.current, ...msg }, readerOrigin);
+    },
+    [readerOrigin],
+  );
+
+  const goTo = useCallback((position: string) => post({ type: "goto", position }), [post]);
+
+  const search = useCallback(
+    (query: string): AsyncGenerator<SearchEvent> => {
+      const searchId = newRequestId();
+      lastSearchId.current = searchId;
+      const queue: SearchEvent[] = [];
+      let wake: (() => void) | null = null;
+      let finished = false;
+      const running = searches.current;
+      running.set(searchId, (m) => {
+        queue.push(
+          m.type === "search-progress"
+            ? { kind: "progress", fraction: m.fraction }
+            : m.type === "search-results"
+              ? { kind: "results", chapter: m.chapter, hits: m.hits.map((h) => ({ cfi: h.position, excerpt: { pre: h.pre, match: h.match, post: h.post } })) }
+              : { kind: "done" },
+        );
+        wake?.();
+      });
+      async function* stream(): AsyncGenerator<SearchEvent> {
+        post({ type: "search", searchId, query });
+        try {
+          for (;;) {
+            while (queue.length) {
+              const ev = queue.shift()!;
+              yield ev;
+              if (ev.kind === "done") {
+                finished = true;
+                return;
+              }
+            }
+            await new Promise<void>((resolve) => (wake = resolve));
+            wake = null;
+          }
+        } finally {
+          running.delete(searchId);
+          if (!finished) post({ type: "search-stop", searchId }); // closed or replaced: the reader stops too
+        }
+      }
+      return stream();
+    },
+    [post],
+  );
+
+  const clearSearch = useCallback(() => {
+    if (lastSearchId.current) post({ type: "search-stop", searchId: lastSearchId.current });
+  }, [post]);
+
+  return { frameRef, readerOrigin, state, nav, goTo, search, clearSearch };
 }
 
 /** The isolated reader frame. Renders nothing when imports are disabled (no reader origin). */

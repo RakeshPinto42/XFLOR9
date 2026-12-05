@@ -145,18 +145,28 @@ export async function openEpubBook(container: HTMLElement, book: FoliateBook, op
     if (/^https?:\/\//i.test(href)) window.open(href, "_blank", "noopener,noreferrer");
   });
 
+  // foliate ignores a jump (goTo) made while a page turn is still animating, so a bookmark,
+  // contents or search jump right after turning pages would be lost. Every page turn goes
+  // through `turns`, and jumps wait for the turns in flight first.
+  let turning: Promise<unknown> = Promise.resolve();
+  const track = (p: Promise<void>) => {
+    turning = Promise.allSettled([turning, p]);
+    return p;
+  };
+  const turns = { next: () => track(view.next()), prev: () => track(view.prev()) };
+
   // Inside each page frame: arrow keys and tap zones (left third back, right third forward).
   view.addEventListener("load", (e) => {
     const doc = (e as CustomEvent<{ doc: Document }>).detail.doc;
-    doc.addEventListener("keydown", (ev) => turnOnKey(ev, view));
+    doc.addEventListener("keydown", (ev) => turnOnKey(ev, turns));
     doc.addEventListener("click", (ev) => {
       if (ev.defaultPrevented || (ev.target as Element | null)?.closest?.("a")) return;
       if (doc.getSelection()?.toString()) return; // the reader is selecting text
       const frame = doc.defaultView?.frameElement?.getBoundingClientRect();
       const box = container.getBoundingClientRect();
       const x = (frame?.left ?? 0) + ev.clientX - box.left;
-      if (x < box.width / 3) void view.prev();
-      else if (x > (box.width * 2) / 3) void view.next();
+      if (x < box.width / 3) void turns.prev();
+      else if (x > (box.width * 2) / 3) void turns.next();
     });
   });
 
@@ -175,12 +185,16 @@ export async function openEpubBook(container: HTMLElement, book: FoliateBook, op
 
   return {
     toc: mapToc(book.toc ?? []),
-    next: () => view.next(),
-    prev: () => view.prev(),
+    next: turns.next,
+    prev: turns.prev,
     goTo: async (target) => {
+      await turning;
       await view.goTo(target);
     },
-    goToFraction: (f) => view.goToFraction(Math.min(1, Math.max(0, f))),
+    goToFraction: async (f) => {
+      await turning;
+      await view.goToFraction(Math.min(1, Math.max(0, f)));
+    },
     setStyles: (css) => view.renderer.setStyles(css),
     search: async function* (query) {
       const iter = view.search({ query });

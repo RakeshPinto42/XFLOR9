@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mainOriginFor, readerOriginFor } from "./origins";
-import { PROTOCOL, isFrom, parseHostMessage, parseReaderMessage } from "./protocol";
+import { PROTOCOL, SEARCH_LIMITS, isFrom, parseHostMessage, parseReaderMessage } from "./protocol";
 
 const id = "0b5f6c2e-1234-4abc-9def-123456789abc";
 const open = (over: Record<string, unknown> = {}) => ({
@@ -104,5 +104,44 @@ describe("origins", () => {
     );
     // The reader page refuses to run on any origin other than the configured reader origin
     expect(mainOriginFor({ protocol: "https:", hostname: "xplor9.example", port: "" }, "https://xplor9.example", "https://reader.xplor9.example")).toBeNull();
+  });
+});
+
+describe("goto and search (P7)", () => {
+  const sid = "9a8b7c6d-1234-4abc-9def-123456789abc";
+  const base = { protocol: PROTOCOL, requestId: id };
+  const hit = (over: Record<string, unknown> = {}) => ({ position: "pdf:page=3", pre: "the old ", match: "buccaneer", post: " came", ...over });
+  const results = (over: Record<string, unknown> = {}) => ({ ...base, type: "search-results", searchId: sid, chapter: "Page 3 of 10", hits: [hit()], ...over });
+
+  it("accepts a go-to with a valid position only", () => {
+    expect(parseHostMessage({ ...base, type: "goto", position: "epubcfi(/6/4!/4/2/1:0)" })).not.toBeNull();
+    expect(parseHostMessage({ ...base, type: "goto", position: "pdf:page=7" })).not.toBeNull();
+    expect(parseHostMessage({ ...base, type: "goto", position: "javascript:alert(1)" })).toBeNull();
+    expect(parseHostMessage({ ...base, type: "goto", position: "pdf:page=7", extra: 1 })).toBeNull();
+  });
+
+  it("accepts a search of 2 to 100 characters, and a stop", () => {
+    expect(parseHostMessage({ ...base, type: "search", searchId: sid, query: "buccaneer" })).not.toBeNull();
+    expect(parseHostMessage({ ...base, type: "search", searchId: sid, query: " a " })).toBeNull();
+    expect(parseHostMessage({ ...base, type: "search", searchId: sid, query: "x".repeat(SEARCH_LIMITS.maxQuery + 1) })).toBeNull();
+    expect(parseHostMessage({ ...base, type: "search", searchId: "short", query: "buccaneer" })).toBeNull();
+    expect(parseHostMessage({ ...base, type: "search-stop", searchId: sid })).not.toBeNull();
+  });
+
+  it("accepts results only as short plain text with valid positions", () => {
+    expect(parseReaderMessage(results())).not.toBeNull();
+    expect(parseReaderMessage(results({ hits: [hit({ position: "file:///etc/passwd" })] }))).toBeNull();
+    expect(parseReaderMessage(results({ hits: [hit({ pre: "x".repeat(SEARCH_LIMITS.maxContext + 1) })] }))).toBeNull();
+    expect(parseReaderMessage(results({ hits: [hit({ match: "" })] }))).toBeNull();
+    expect(parseReaderMessage(results({ hits: [hit({ post: "bad\u0007bell" })] }))).toBeNull();
+    expect(parseReaderMessage(results({ hits: [{ ...hit(), html: "<b>x</b>" }] }))).toBeNull();
+    expect(parseReaderMessage(results({ hits: [] }))).toBeNull();
+    expect(parseReaderMessage(results({ hits: Array.from({ length: SEARCH_LIMITS.hitsPerMessage + 1 }, () => hit()) }))).toBeNull();
+  });
+
+  it("accepts progress between 0 and 1, and done", () => {
+    expect(parseReaderMessage({ ...base, type: "search-progress", searchId: sid, fraction: 0.4 })).not.toBeNull();
+    expect(parseReaderMessage({ ...base, type: "search-progress", searchId: sid, fraction: 1.2 })).toBeNull();
+    expect(parseReaderMessage({ ...base, type: "search-done", searchId: sid })).not.toBeNull();
   });
 });

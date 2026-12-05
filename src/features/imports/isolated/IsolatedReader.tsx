@@ -2,11 +2,12 @@
 
 import { strFromU8 } from "fflate";
 import { useEffect, useRef, useState } from "react";
-import { openEpubBook, type EpubController } from "@/features/reading/reader/epubEngine";
+import { openEpubBook, type EpubController, type SearchEvent } from "@/features/reading/reader/epubEngine";
 import { THEMES, bookStylesheet } from "@/features/reading/reader/settings";
 import { EPUB_LIMITS, ImportError, type ImportErrorCode } from "../limits";
 import { mainOriginFor } from "../origins";
-import { PROTOCOL, isFrom, parseHostMessage, pdfPageOf, pdfPosition, type HostToReader, type ReaderToHost } from "../protocol";
+import { PROTOCOL, SEARCH_LIMITS, isFrom, isPosition, parseHostMessage, pdfPageOf, pdfPosition, type HostToReader, type ReaderToHost, type SearchHit } from "../protocol";
+import { tidy } from "./findInText";
 import type { PdfController } from "./pdfEngine";
 import { purifyBookMarkup } from "./purify";
 
@@ -59,6 +60,54 @@ export function IsolatedReader() {
     let worker: Worker | null = null;
     const send = (msg: ReaderToHost) => window.parent.postMessage(msg, main);
 
+    // In-book search (P7): one at a time; a new search or a stop ends the running one.
+    let searching: { id: string; it: AsyncGenerator<SearchEvent> } | null = null;
+    let lastSearchId: string | null = null; // a stop for it also clears its highlights
+    const stopSearch = () => {
+      const s = searching;
+      searching = null;
+      void s?.it.return(undefined);
+    };
+    /** A match as it may cross to XPLOR9: a valid position and short, tidy plain text, or nothing. */
+    const toHit = (h: { cfi: string; excerpt: { pre: string; match: string; post: string } }): SearchHit | null => {
+      const match = tidy(h.excerpt.match).slice(0, SEARCH_LIMITS.maxMatch);
+      if (!isPosition(h.cfi) || !match) return null;
+      return { position: h.cfi, pre: tidy(h.excerpt.pre).slice(-SEARCH_LIMITS.maxContext), match, post: tidy(h.excerpt.post).slice(0, SEARCH_LIMITS.maxContext) };
+    };
+    async function runSearch(msg: Extract<HostToReader, { type: "search" }>) {
+      stopSearch();
+      lastSearchId = msg.searchId;
+      const engine = controller ?? pdf;
+      const base = { protocol: PROTOCOL, requestId: msg.requestId, searchId: msg.searchId } as const;
+      if (!engine) return send({ ...base, type: "search-done" });
+      const mine = { id: msg.searchId, it: engine.search(msg.query.trim()) };
+      searching = mine;
+      let total = 0;
+      let lastProgress = 0;
+      try {
+        for await (const ev of mine.it) {
+          if (searching !== mine) return;
+          if (ev.kind === "progress") {
+            if (Date.now() - lastProgress < 150 && ev.fraction < 1) continue; // a few updates a second is plenty
+            lastProgress = Date.now();
+            send({ ...base, type: "search-progress", fraction: Math.min(1, Math.max(0, ev.fraction)) });
+          } else if (ev.kind === "results") {
+            const hits = ev.hits.map(toHit).filter((h): h is SearchHit => h !== null).slice(0, SEARCH_LIMITS.maxHits - total);
+            total += hits.length;
+            const chapter = tidy(ev.chapter || "Untitled section").slice(0, 200);
+            for (let i = 0; i < hits.length; i += SEARCH_LIMITS.hitsPerMessage) send({ ...base, type: "search-results", chapter, hits: hits.slice(i, i + SEARCH_LIMITS.hitsPerMessage) });
+            if (total >= SEARCH_LIMITS.maxHits) break;
+          } else if (ev.kind === "done") break;
+        }
+      } catch {
+        /* part of the book couldn't be searched: report what was found */
+      }
+      if (searching === mine) {
+        searching = null;
+        send({ ...base, type: "search-done" });
+      }
+    }
+
     async function openPdfFile(msg: Extract<HostToReader, { type: "open" }>) {
       const { openPdf } = await import("./pdfEngine");
       if (!surface.current) return;
@@ -76,6 +125,7 @@ export function IsolatedReader() {
     }
 
     async function open(msg: Extract<HostToReader, { type: "open" }>) {
+      stopSearch();
       controller?.destroy();
       controller = null;
       pdf?.destroy();
@@ -120,12 +170,21 @@ export function IsolatedReader() {
         setBackground(THEMES[msg.settings.theme].bg);
         controller?.setStyles(bookStylesheet(msg.settings, window.location.origin));
         void pdf?.setSettings(msg.settings);
+      } else if (msg.type === "goto") {
+        const page = pdfPageOf(msg.position);
+        if (page !== null) void pdf?.goTo(page);
+        else void controller?.goTo(msg.position);
+      } else if (msg.type === "search") void runSearch(msg);
+      else if (msg.type === "search-stop" && msg.searchId === lastSearchId) {
+        if (searching?.id === msg.searchId) stopSearch();
+        controller?.clearSearch();
       }
     };
     window.addEventListener("message", onMessage);
     send({ protocol: PROTOCOL, type: "ready" });
     return () => {
       window.removeEventListener("message", onMessage);
+      stopSearch();
       (worker as Worker | null)?.terminate();
       controller?.destroy();
       pdf?.destroy();

@@ -44,7 +44,7 @@ Audit of what is still missing (checked in the code on 2026-11-27):
 | Television | Channels, guide, favourites, recents, transport, Where to Watch | Long programmes restart from the beginning; a series (YouTube playlist) doesn't move on by itself. |
 | Video | Search (with key), featured, channels, links, history, favourites | No way to keep a list ("watch later" / playlists); long videos restart from the beginning. |
 | Arcade | Saanp, Mines (3 levels), best scores | Two games only. |
-| Reading Room | Catalogue, EPUB/PDF reader, bookmarks, search, imports | Imported books have no bookmarks or search (RR-3). No Hindi/Kannada catalogue books yet (rights work). |
+| Reading Room | Catalogue, EPUB/PDF reader, bookmarks, search, imports | Imported PDFs: links not clickable (RR-3). No Hindi/Kannada catalogue books yet (rights work). |
 | Across apps | One sound at a time | The tray only knows the radio/records player, not TV, Video or Music videos. No search across the whole computer. |
 | Release | Tests, security suite | Not deployed: hosting, the separate reader origin, site-wide security headers and a performance budget are still to do. |
 
@@ -58,7 +58,7 @@ Milestones, in order (core functionality → integration dependencies → user v
 | P4 | Pick up where you left off (done 2026-12-03) | Resume position for long (5 min+) YouTube programmes and videos, and the episode of a series; "Continue watching" in TV, Video and on the home page; "Start over". Not possible: Internet Archive films (their player reports no position). Not worth it: Music records (about 3 minutes each). | Continuity is core to media apps. |
 | P5 | Find anything (done 2026-12-03, c53bc0a) | A search box in the header (and the / key) across stations, presets, songs, tapes, programmes, books and your videos, with "search YouTube / radio for…" hand-offs. | Discovery across apps, using P3's shared model. |
 | P6 | More radio | HLS stations in every browser (hls.js, only for hosts that allow it; streams are never proxied). Measured on real stations before adoption. | Unlocks about a fifth of Indian stations; adds a dependency, so it comes after the core. |
-| P7 | Reading Room completion | Bookmarks and search inside imported books. | Closes RR-3. Hindi/Kannada books wait for verified editions (content, not code). |
+| P7 | Reading Room completion (done 2026-12-05) | Bookmarks and search inside imported books. | Closes RR-3. Hindi/Kannada books wait for verified editions (content, not code). |
 | P8 | Arcade | An original patience card game. | User value; contained. |
 | P9 | Phone pass | Real-device checks and fixes on the owner's phone. | Needs the phone model. |
 | P10 | Release readiness | Hosting and the separate reader origin, site-wide security headers, performance budget, licensing review of the catalogues, accessibility audit. | Needs decisions on hosting, domain and cost from the owner. |

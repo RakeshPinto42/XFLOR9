@@ -78,6 +78,69 @@ test("PDF: import and read with selectable text", async ({ page }, info) => {
   await expect.poll(() => frame.evaluate(() => document.querySelector(".textLayer")?.textContent ?? "")).toContain("Clean test page");
 });
 
+test("EPUB: search the book, jump to a match, bookmark it and return to it (P7)", async ({ page }) => {
+  await importBook(page, "public/books/the-time-machine.epub");
+  await page.getByRole("link", { name: /^Open the.time.machine/i }).click();
+  await expect(reader(page)).toHaveAttribute("data-state", "ready", { timeout: 30_000 });
+  const start = await percent(page);
+
+  // Search runs inside the isolated reader; only short plain-text excerpts come back.
+  await page.getByRole("button", { name: "Search this book" }).click();
+  const search = page.getByRole("dialog", { name: "Search this book" });
+  await search.getByRole("searchbox").fill("Weena");
+  await search.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(search.getByText(/^\d+\+? match(es)? for “Weena”/)).toBeVisible({ timeout: 60_000 });
+  const first = search.getByRole("button", { name: /Weena/ }).first();
+  await expect(first.locator("mark")).toHaveText(/weena/i);
+  await first.click();
+  await expect(search).toBeHidden();
+  await expect.poll(() => percent(page)).not.toBe(start);
+  const atMatch = await percent(page);
+
+  // Bookmark this page; the button shows it's bookmarked, and the list has it.
+  await page.getByRole("button", { name: "Bookmark this page" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Bookmark added" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove bookmark from this page" })).toHaveAttribute("aria-pressed", "true");
+
+  // Move away, then use the bookmark to come back.
+  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page.getByRole("button", { name: "Bookmark this page" })).toBeVisible();
+  await page.getByRole("button", { name: "Bookmarks (1)" }).click();
+  const list = page.getByRole("dialog", { name: "Bookmarks" });
+  await list.getByRole("button", { name: new RegExp(`\\(${atMatch}\\)`) }).click();
+  // Back on the bookmarked page (the percentage may round one point differently at a page edge).
+  await expect(page.getByRole("button", { name: "Remove bookmark from this page" })).toBeVisible();
+  expect(Math.abs(parseInt(await percent(page)) - parseInt(atMatch))).toBeLessThanOrEqual(1);
+
+  // Bookmarks survive a reload; deleting one removes it.
+  await page.reload();
+  await expect(reader(page)).toHaveAttribute("data-state", "ready", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Bookmarks (1)" }).click();
+  await list.getByRole("button", { name: /^Delete bookmark/ }).click();
+  await expect(list.getByText("No bookmarks yet.", { exact: false })).toBeVisible();
+});
+
+test("PDF: search finds text by page and bookmarks a page (P7)", async ({ page }, info) => {
+  const path = info.outputPath("one-page.pdf");
+  writeFileSync(path, PDF_FIXTURES.find((f) => f.name === "clean")!.build());
+  await importBook(page, path);
+  await page.getByRole("link", { name: /^Open one-page/i }).click();
+  await expect(reader(page)).toHaveAttribute("data-state", "ready", { timeout: 30_000 });
+
+  await page.getByRole("button", { name: "Search this book" }).click();
+  const search = page.getByRole("dialog", { name: "Search this book" });
+  await search.getByRole("searchbox").fill("test page");
+  await search.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(search.getByText("1 match for “test page”")).toBeVisible({ timeout: 30_000 });
+  await expect(search.getByText("Page 1", { exact: true })).toBeVisible();
+  await search.getByRole("button", { name: /Clean test page/ }).click();
+  await expect(search).toBeHidden();
+
+  await page.getByRole("button", { name: "Bookmark this page" }).click();
+  await page.getByRole("button", { name: "Bookmarks (1)" }).click();
+  await expect(page.getByRole("dialog", { name: "Bookmarks" }).getByText("Page 1 of 1")).toBeVisible();
+});
+
 test("refuses files that aren't what they claim to be, with a clear message", async ({ page }, info) => {
   const path = info.outputPath("not-really.pdf");
   writeFileSync(path, "<html><script>alert(1)</script></html>");

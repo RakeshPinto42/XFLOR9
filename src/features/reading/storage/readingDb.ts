@@ -115,9 +115,7 @@ export function parseProgress(raw: unknown): ProgressRecord | null {
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.bookKey !== "string" || !/^(cat|local):[\w-]{1,120}$/.test(r.bookKey)) return null;
-  if (typeof r.cfi !== "string" || r.cfi.length > 2000) return null;
-  const isPdfPage = /^pdf:page=[1-9]\d{0,5}$/.test(r.cfi);
-  if (!r.cfi.startsWith("epubcfi(") && !(isPdfPage && r.bookKey.startsWith("local:"))) return null;
+  if (!isPlace(r.cfi, r.bookKey)) return null;
   const fraction = typeof r.fraction === "number" && Number.isFinite(r.fraction) ? Math.min(1, Math.max(0, r.fraction)) : 0;
   return {
     bookKey: r.bookKey,
@@ -169,14 +167,18 @@ export function inProgress(records: ProgressRecord[]): ProgressRecord[] {
 // ---------- validation for R3 stores ----------
 
 const BOOK_KEY = /^(cat|local):[\w-]{1,120}$/;
-const isCfi = (v: unknown): v is string => typeof v === "string" && /^epubcfi\(.+\)$/.test(v) && v.length <= 2000;
+/** A place in a book: an EPUB CFI, or (imported PDFs only) a page number. */
+function isPlace(v: unknown, bookKey: string): v is string {
+  if (typeof v !== "string" || v.length > 2000) return false;
+  return /^epubcfi\(.+\)$/.test(v) || (/^pdf:page=[1-9]\d{0,5}$/.test(v) && bookKey.startsWith("local:"));
+}
 const finite = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
 export function parseBookmark(raw: unknown): BookmarkRecord | null {
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.id !== "string" || !/^[\w-]{8,64}$/.test(r.id)) return null;
-  if (typeof r.bookKey !== "string" || !BOOK_KEY.test(r.bookKey) || !isCfi(r.cfi)) return null;
+  if (typeof r.bookKey !== "string" || !BOOK_KEY.test(r.bookKey) || !isPlace(r.cfi, r.bookKey)) return null;
   return {
     id: r.id,
     bookKey: r.bookKey,

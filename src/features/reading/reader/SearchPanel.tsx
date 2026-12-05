@@ -2,7 +2,13 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icon";
-import type { EpubController, SearchExcerpt } from "./epubEngine";
+import type { SearchEvent, SearchExcerpt } from "./epubEngine";
+
+/** What can be searched: the catalogue reader's engine, or the bridge to an imported book. */
+export interface SearchSource {
+  search(query: string): AsyncGenerator<SearchEvent>;
+  clearSearch(): void;
+}
 
 type Group = { chapter: string; hits: { cfi: string; excerpt: SearchExcerpt }[] };
 type State =
@@ -15,11 +21,11 @@ const MAX_HITS = 500; // keeps the list responsive for very common words
 
 /** In-book search. Results are grouped by chapter; choosing one jumps to that exact match. */
 export function SearchPanel({
-  controller,
+  source,
   onPick,
   colors,
 }: {
-  controller: EpubController | null;
+  source: SearchSource | null;
   onPick: (cfi: string) => void;
   colors: { text: string; muted: string; link: string };
 }) {
@@ -32,13 +38,13 @@ export function SearchPanel({
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     const q = query.trim();
-    if (!controller || q.length < 2) return;
+    if (!source || q.length < 2) return;
     const mine = ++run.current;
     let groups: Group[] = [];
     let total = 0;
     setState({ kind: "searching", query: q, progress: 0, groups });
     try {
-      for await (const ev of controller.search(q)) {
+      for await (const ev of source.search(q)) {
         if (mine !== run.current) return; // a newer search started; this loop's return() stops scanning
         if (ev.kind === "progress") setState({ kind: "searching", query: q, progress: ev.fraction, groups });
         else if (ev.kind === "results") {
@@ -58,7 +64,7 @@ export function SearchPanel({
 
   function clear() {
     run.current++;
-    controller?.clearSearch();
+    source?.clearSearch();
     setQuery("");
     setState({ kind: "idle" });
   }
@@ -85,7 +91,7 @@ export function SearchPanel({
         </label>
         <button
           type="submit"
-          disabled={query.trim().length < 2 || !controller}
+          disabled={query.trim().length < 2 || !source}
           className="rounded-lg px-3 font-semibold disabled:opacity-40"
           style={{ background: colors.text, color: "var(--reader-bg)" }}
         >
@@ -115,15 +121,15 @@ export function SearchPanel({
               {g.chapter}
             </p>
             <ul>
-              {g.hits.map((h) => (
-                <li key={h.cfi}>
+              {g.hits.map((h, hi) => (
+                <li key={`${hi}-${h.cfi}`}>
                   <button
                     type="button"
                     onClick={() => onPick(h.cfi)}
                     className="flex w-full gap-2 rounded-lg px-2 py-2 text-left text-[0.92rem] leading-snug hover:bg-black/5"
                   >
                     <Icon name="search" className="mt-0.5 h-4 w-4 shrink-0 opacity-50" />
-                    {/* foliate already adds "…" where it shortens the excerpt */}
+                    {/* the search already adds "…" where it shortens the excerpt */}
                     <span>
                       {h.excerpt.pre}
                       <mark className="rounded px-0.5 font-semibold" style={{ background: `${colors.link}33`, color: colors.text }}>

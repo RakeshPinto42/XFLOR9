@@ -1,5 +1,8 @@
 import { THEMES, type ReaderSettings } from "@/features/reading/reader/settings";
+import type { SearchEvent } from "@/features/reading/reader/epubEngine";
 import { ImportError, PDF_LIMITS } from "../limits";
+import { pdfPosition } from "../protocol";
+import { findInText } from "./findInText";
 
 /**
  * PDF reading for IMPORTED files (pdfjs-dist 6.5.438, pinned). Runs only in the isolated reader
@@ -15,6 +18,10 @@ import { ImportError, PDF_LIMITS } from "../limits";
 export interface PdfController {
   next(): Promise<void>;
   prev(): Promise<void>;
+  /** Show page n (a bookmark or a search result). */
+  goTo(page: number): Promise<void>;
+  /** Searches every page's text, in order; stop iterating to cancel. Same events as EPUB search. */
+  search(query: string): AsyncGenerator<SearchEvent>;
   setSettings(settings: ReaderSettings): Promise<void>;
   destroy(): void;
 }
@@ -219,6 +226,24 @@ export async function openPdf(
     controller: {
       next: () => go(current + 1),
       prev: () => go(current - 1),
+      goTo: (page) => go(page),
+      async *search(query) {
+        for (let n = 1; n <= pages; n++) {
+          if (destroyed) return;
+          let text = "";
+          try {
+            const page = await within(doc.getPage(n), PDF_LIMITS.timeoutMs, () => {});
+            const content = await within(page.getTextContent(), PDF_LIMITS.timeoutMs, () => {});
+            text = content.items.map((i) => ("str" in i ? i.str + (i.hasEOL ? " " : "") : "")).join("");
+          } catch {
+            continue; // a page whose text can't be read is skipped, the search carries on
+          }
+          const hits = findInText(text, query);
+          if (hits.length) yield { kind: "results", chapter: `Page ${n}`, hits: hits.map((excerpt) => ({ cfi: pdfPosition(n), excerpt })) };
+          if (n % 5 === 0 || n === pages) yield { kind: "progress", fraction: n / pages };
+        }
+        yield { kind: "done" };
+      },
       async setSettings(next) {
         const rerender = next.fontScale !== settings.fontScale;
         settings = next;
